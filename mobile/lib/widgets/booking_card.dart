@@ -16,10 +16,12 @@ class BookingCard extends StatelessWidget {
       case BookingStatus.pending:
         return Colors.orange;
       case BookingStatus.confirmed:
+      case BookingStatus.inProgress:
         return AppColors.cyan;
       case BookingStatus.completed:
         return Colors.greenAccent;
       case BookingStatus.rejected:
+      case BookingStatus.cancelled:
         return Colors.redAccent;
     }
   }

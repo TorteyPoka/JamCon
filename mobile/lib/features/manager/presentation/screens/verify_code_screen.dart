@@ -1,0 +1,235 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/router/app_paths.dart';
+import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_radius.dart';
+import '../../../../app/theme/app_typography.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../../../models/booking.dart';
+import '../../../../models/studio_shift.dart';
+import '../../../../services/auth_service.dart';
+import '../../../../services/database_service.dart';
+import '../../../../widgets/app_button.dart';
+import '../../../../widgets/app_icon.dart';
+import '../../../../widgets/app_messages.dart';
+import '../../../../widgets/app_page.dart';
+import '../../../../widgets/app_text_field.dart';
+import '../../../../widgets/responsive.dart';
+import '../../../../widgets/status_badge.dart';
+import '../../../../widgets/surface_card.dart';
+import '../../../../widgets/user_avatar.dart';
+
+class VerifyCodeScreen extends StatefulWidget {
+  const VerifyCodeScreen({super.key, this.initialCode});
+
+  final String? initialCode;
+
+  @override
+  State<VerifyCodeScreen> createState() => _VerifyCodeScreenState();
+}
+
+class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
+  late final _code = TextEditingController(text: widget.initialCode);
+  final _focus = FocusNode();
+  Booking? _match;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _verify() {
+    final user = AuthService.instance.currentUser;
+    if (user == null) return;
+    _focus.unfocus();
+    final db = DatabaseService.instance;
+    final match = db.findByCode(db.studioForOwner(user).id, _code.text);
+    setState(() {
+      _match = match;
+      _failed = match == null;
+    });
+  }
+
+  void _startSession(Booking booking) {
+    DatabaseService.instance.updateBookingStatus(
+      booking,
+      BookingStatus.inProgress,
+    );
+    showMessage(context, "${booking.artistName}'s session has started");
+    context.go(AppPaths.activeJams);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final match = _match;
+    return AppPage(
+      header: const ScreenHeader('Verify Artist Code', fontSize: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 20,
+        children: [
+          _Scanner(onTap: _focus.requestFocus),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Text('ENTER AUTHORIZATION CODE', style: AppTypography.sora(13)),
+              AppTextField(
+                controller: _code,
+                focusNode: _focus,
+                horizontalPadding: 12,
+                keyboardType: TextInputType.visiblePassword,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _verify(),
+                onChanged: (_) {
+                  if (_match != null || _failed) {
+                    setState(() {
+                      _match = null;
+                      _failed = false;
+                    });
+                  }
+                },
+                textStyle: AppTypography.geist(
+                  16,
+                  weight: FontWeight.w600,
+                ).copyWith(letterSpacing: 3),
+              ),
+              if (_failed)
+                Text(
+                  'No confirmed booking has this code.',
+                  style: AppTypography.geist(12, color: AppColors.danger),
+                ),
+            ],
+          ),
+          AppButton('Verify Code', height: 42, onPressed: _verify),
+          if (match != null) ...[
+            _MatchCard(booking: match),
+            if (match.status == BookingStatus.confirmed)
+              AppButton(
+                'Start Session (Check-In)',
+                height: 42,
+                style: AppButtonStyle.accent,
+                onPressed: () => _startSession(match),
+              )
+            else
+              Text(
+                'This session is already in progress.',
+                textAlign: TextAlign.center,
+                style: AppTypography.geist(
+                  12,
+                  color: AppColors.textSecondaryDark,
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The scan area. There is no camera scanner yet, so it leads to the field.
+/// TODO: read the ticket's QR code with the camera here.
+class _Scanner extends StatelessWidget {
+  const _Scanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => DashedBorder(
+    radius: AppRadius.md,
+    color: AppColors.primary,
+    child: SurfaceCard(
+      border: null,
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: SizedBox(
+        height: 200,
+        width: double.infinity,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 16,
+          children: [
+            const AppIcon('qr_code', size: 48, color: AppColors.primary),
+            Text(
+              'Align artist QR code or enter manually below',
+              style: AppTypography.geist(
+                13,
+                color: AppColors.textSecondaryDark,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _MatchCard extends StatelessWidget {
+  const _MatchCard({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppTypography.geist(12, color: AppColors.textSecondaryDark);
+    return SurfaceCard(
+      color: AppColors.success.withAlpha(0x0F),
+      border: AppColors.success,
+      child: Column(
+        spacing: 12,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const StatusBadge(
+                'CODE VERIFIED',
+                color: AppColors.success,
+                weight: FontWeight.w700,
+                icon: AppIcon('check', size: 12, color: AppColors.success),
+              ),
+              Text('Matched', style: muted),
+            ],
+          ),
+          Row(
+            spacing: 12,
+            children: [
+              UserAvatar(
+                size: 40,
+                photo: UserAvatar.asset(booking.artistPhoto),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(booking.artistName, style: AppTypography.sora(15)),
+                    Text(
+                      '${booking.room} · ${StudioShift.hours} Hrs Rehearsal',
+                      style: muted,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const CardLine(),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Payment Status: Advance paid', style: muted),
+              ),
+              Text(
+                Format.taka(booking.advanceAmount),
+                style: AppTypography.sora(13, color: AppColors.success),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
