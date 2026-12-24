@@ -1,0 +1,10 @@
+project_id = "jamcon"
+
+[functions.checkout]
+verify_jwt = false # The function checks who is calling.
+
+[functions.bkash-callback]
+verify_jwt = false # bKash sends the payer's browser here.
+
+[functions.jobs]
+verify_jwt = false # Called by the database with its own secret.
