@@ -6,6 +6,9 @@ class PreferencesService extends ChangeNotifier {
   PreferencesService._();
   static final PreferencesService instance = PreferencesService._();
 
+  /// The topic of a manager's notices about paid bookings.
+  static const newBookings = 'New bookings';
+
   final Map<String, bool> _notifications = {};
   String _paymentMethod = 'bKash';
   String _payoutName = '';

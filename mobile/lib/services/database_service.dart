@@ -33,7 +33,11 @@ class DatabaseService extends ChangeNotifier {
   final List<String> _recentlyViewed = [];
   final List<String> _notes = [];
   final Map<String, ShiftAvailability> _availability = {};
-  final List<ActivityEntry> _activity = [];
+  final Map<String, List<ActivityEntry>> _activity = {};
+
+  // TODO(MongoDB): collection "notifications", with a push to the manager's
+  // phone. For now they only show inside the app.
+  final List<BookingNotice> _notices = [];
 
   static final _random = Random();
 
@@ -66,22 +70,23 @@ class DatabaseService extends ChangeNotifier {
         _weekdayKey('s1', DateTime.wednesday, StudioShift.night):
             ShiftAvailability.active,
       });
+    _notices.clear();
     _activity
       ..clear()
-      ..addAll(const [
-        ActivityEntry(
+      ..['s1'] = [
+        const ActivityEntry(
           accepted: true,
           before: 'Accepted ',
           name: 'Raghu Dixit',
           after: "'s request for Room A",
         ),
-        ActivityEntry(
+        const ActivityEntry(
           accepted: false,
           before: 'Cancelled slot for ',
           name: 'The F16s',
           after: ' · Refunded',
         ),
-      ]);
+      ];
   }
 
   // ---- Studios ----
@@ -229,8 +234,39 @@ class DatabaseService extends ChangeNotifier {
       createdAt: AppClock.now(),
     );
     _bookings.add(booking);
+    if (status == BookingStatus.confirmed) _notifyManager(booking);
     notifyListeners();
     return booking;
+  }
+
+  /// Tells the studio's manager about a booking that was paid and confirmed.
+  void _notifyManager(Booking booking) {
+    _notices.insert(0, BookingNotice(booking));
+    _log(
+      booking.studioId,
+      ActivityEntry(
+        accepted: true,
+        before: '',
+        name: booking.artistName,
+        after: ' booked ${booking.room}',
+      ),
+    );
+  }
+
+  /// The paid bookings a manager was told about, newest first. A booking that
+  /// was cancelled since then is left out.
+  List<BookingNotice> noticesFor(String studioId) => [
+    for (final notice in _notices)
+      if (notice.booking.studioId == studioId &&
+          !notice.booking.status.isReleased)
+        notice,
+  ];
+
+  void markNoticesRead(String studioId) {
+    for (final notice in noticesFor(studioId)) {
+      notice.read = true;
+    }
+    notifyListeners();
   }
 
   /// Six characters without the ones that read alike, such as `AUTH-7X9K2M`.
@@ -289,8 +325,8 @@ class DatabaseService extends ChangeNotifier {
 
   /// The manager's answer to a request.
   void answerRequest(Booking booking, {required bool accept}) {
-    _activity.insert(
-      0,
+    _log(
+      booking.studioId,
       ActivityEntry(
         accepted: accept,
         before: accept ? 'Accepted ' : 'Rejected ',
@@ -338,7 +374,10 @@ class DatabaseService extends ChangeNotifier {
   static bool _hasSamples(String studioId) => studioId == 's1';
 
   List<ActivityEntry> activityFor(String studioId) =>
-      _hasSamples(studioId) ? List.unmodifiable(_activity) : const [];
+      List.unmodifiable(_activity[studioId] ?? const []);
+
+  void _log(String studioId, ActivityEntry entry) =>
+      (_activity[studioId] ??= []).insert(0, entry);
 
   /// TODO(MongoDB): sum the studio's payments instead of these sample figures.
   RevenueSummary revenue(String studioId, RevenuePeriod period) =>

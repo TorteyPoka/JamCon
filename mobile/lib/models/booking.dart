@@ -79,3 +79,11 @@ class Booking {
   DateTime get day => DateTime.parse(date);
   StudioShift get slot => StudioShift.fromKey(shift);
 }
+
+/// Tells a studio manager that a booking was paid and confirmed.
+class BookingNotice {
+  final Booking booking;
+  bool read = false;
+
+  BookingNotice(this.booking);
+}

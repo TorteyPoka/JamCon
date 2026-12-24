@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jamcon/app/router/app_paths.dart';
@@ -182,6 +184,44 @@ void main() {
   });
 
   group('manager', () {
+    testWidgets('is told about a booking as soon as it is paid', (
+      tester,
+    ) async {
+      await startApp(
+        tester,
+        AppPaths.payment('s1', testNow, StudioShift.afternoon),
+        email: _artist,
+      );
+      await tapText(tester, 'Pay Now (৳750)');
+      expect(find.text('Booking Confirmed!'), findsOneWidget);
+      final paid = _db.bookingInSlot(
+        's1',
+        '2024-10-23',
+        StudioShift.afternoon.key,
+      )!;
+      expect(paid.status, BookingStatus.confirmed);
+
+      // The same phone, now with the manager signed in.
+      await tester.runAsync(
+        () => AuthService.instance.signIn(email: _manager, password: 'x'),
+      );
+      await settle(tester);
+      expect(find.textContaining(' booked Room A'), findsOneWidget);
+      await tap(tester, find.byTooltip('Notifications, 1 new'));
+      expect(find.text('New Bookings'), findsOneWidget);
+      if (Platform.environment['SCREENSHOT_DIR'] case final folder?) {
+        await capture(tester, '$folder/notifications.png');
+      }
+      await tap(tester, find.text('Alex Johnson · Room A'));
+      expect(find.text('Studio Bookings'), findsOneWidget);
+      expect(find.text(paid.reference), findsOneWidget);
+      await tapText(tester, 'Dashboard');
+      expect(find.byTooltip('Notifications'), findsOneWidget);
+
+      // Other studios hear nothing about it.
+      expect(_db.noticesFor('s2'), isEmpty);
+    });
+
     testWidgets('accepts and rejects requests', (tester) async {
       await startApp(tester, AppPaths.requests, email: _manager);
       await tap(tester, find.text('Accept').first);

@@ -14,9 +14,10 @@ import '../../../../models/revenue.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../services/preferences_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
-import '../../../../widgets/app_messages.dart';
+import '../../../../widgets/app_sheet.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/status_badge.dart';
 import '../../../../widgets/surface_card.dart';
@@ -26,22 +27,22 @@ import '../../../../widgets/user_avatar.dart';
 class ManagerDashboardScreen extends StatelessWidget {
   const ManagerDashboardScreen({super.key});
 
-  static void _showNotifications(BuildContext context, List<Booking> pending) {
-    showInfoSheet(
+  static Future<void> _showNotifications(
+    BuildContext context,
+    String studioId,
+    List<BookingNotice> notices,
+    List<Booking> pending,
+  ) async {
+    final path = await showAppSheet<String>(
       context,
       title: 'Notifications',
-      subtitle: pending.isEmpty
+      subtitle: notices.isEmpty && pending.isEmpty
           ? 'You are all caught up.'
-          : 'Requests waiting for your answer',
-      lines: [
-        for (final booking in pending)
-          (
-            'calendar',
-            '${booking.artistName}, ${Format.shortDate(booking.day)}, '
-                '${booking.slot.shortRange}',
-          ),
-      ],
+          : null,
+      builder: (_) => _Notifications(notices: notices, pending: pending),
     );
+    DatabaseService.instance.markNoticesRead(studioId);
+    if (path != null && context.mounted) context.go(path);
   }
 
   @override
@@ -49,6 +50,7 @@ class ManagerDashboardScreen extends StatelessWidget {
     listenable: Listenable.merge([
       DatabaseService.instance,
       AuthService.instance,
+      PreferencesService.instance,
     ]),
     builder: (context, _) {
       final user = AuthService.instance.currentUser;
@@ -63,6 +65,10 @@ class ManagerDashboardScreen extends StatelessWidget {
       final today = active.where((b) => Format.dayOffset(b.day) == 0).toList()
         ..sort(DatabaseService.byStart);
       final activity = db.activityFor(studio.id);
+      final notices =
+          PreferencesService.instance.notifies(PreferencesService.newBookings)
+          ? db.noticesFor(studio.id)
+          : const <BookingNotice>[];
 
       return AppPage(
         maxWidth: AppBreakpoints.wideContentWidth,
@@ -70,7 +76,9 @@ class ManagerDashboardScreen extends StatelessWidget {
         header: _Header(
           user: user,
           studio: studio,
-          onBell: () => _showNotifications(context, pending),
+          unread: notices.where((n) => !n.read).length,
+          onBell: () =>
+              _showNotifications(context, studio.id, notices, pending),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,11 +159,13 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.user,
     required this.studio,
+    required this.unread,
     required this.onBell,
   });
 
   final AppUser user;
   final Studio studio;
+  final int unread;
   final VoidCallback onBell;
 
   @override
@@ -185,10 +195,18 @@ class _Header extends StatelessWidget {
           ),
         ),
         CircleIconButton(
-          tooltip: 'Notifications',
+          tooltip: unread == 0 ? 'Notifications' : 'Notifications, $unread new',
           size: 40,
           border: AppColors.border,
-          icon: const AppIcon('bell', size: 18),
+          icon: Badge(
+            isLabelVisible: unread > 0,
+            backgroundColor: AppColors.secondary,
+            label: Text(
+              '$unread',
+              style: AppTypography.geist(10, weight: FontWeight.w600),
+            ),
+            child: const AppIcon('bell', size: 18),
+          ),
           onPressed: onBell,
         ),
       ],
@@ -415,5 +433,85 @@ class _ActivityRow extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// The sheet behind the bell. Pops the path to open when a row is tapped.
+class _Notifications extends StatelessWidget {
+  const _Notifications({required this.notices, required this.pending});
+
+  final List<BookingNotice> notices;
+  final List<Booking> pending;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: [
+      if (notices.isNotEmpty) ...[
+        Text('New Bookings', style: AppTypography.sora(14)),
+        for (final notice in notices)
+          _row(
+            context,
+            notice.booking,
+            '${Format.taka(notice.booking.advanceAmount)} advance paid · '
+            '${Format.ago(notice.booking.createdAt)}',
+            AppPaths.activeJams,
+            highlighted: !notice.read,
+          ),
+      ],
+      if (pending.isNotEmpty) ...[
+        if (notices.isNotEmpty) const SizedBox(height: 4),
+        Text('Requests', style: AppTypography.sora(14)),
+        for (final booking in pending)
+          _row(context, booking, 'Waiting for your answer', AppPaths.requests),
+      ],
+      if (notices.isEmpty && pending.isEmpty)
+        AppButton('Close', onPressed: () => Navigator.pop(context)),
+    ],
+  );
+
+  Widget _row(
+    BuildContext context,
+    Booking booking,
+    String note,
+    String path, {
+    bool highlighted = false,
+  }) => SurfaceCard(
+    color: AppColors.backgroundDark,
+    radius: AppRadius.sm,
+    border: highlighted ? AppColors.primary : AppColors.border,
+    padding: const EdgeInsets.all(12),
+    onTap: () => Navigator.pop(context, path),
+    child: Row(
+      spacing: 12,
+      children: [
+        UserAvatar(size: 38, photo: UserAvatar.asset(booking.artistPhoto)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                '${booking.artistName} · ${booking.room}',
+                style: AppTypography.sora(13),
+              ),
+              Text(
+                '${Format.relativeDate(booking.day)} · '
+                '${booking.slot.shortRange}',
+                style: AppTypography.geist(12),
+              ),
+              Text(
+                note,
+                style: AppTypography.geist(
+                  11,
+                  color: AppColors.textSecondaryDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }

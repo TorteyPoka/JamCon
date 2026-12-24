@@ -10,6 +10,7 @@ import '../../../../models/revenue.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../services/preferences_service.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
@@ -120,7 +121,12 @@ class ManagerProfileScreen extends StatelessWidget {
                   () => showNotificationsSheet(
                     context,
                     title: 'Notification Preferences',
-                    topics: const ['New requests', 'Cancellations', 'Payouts'],
+                    topics: const [
+                      PreferencesService.newBookings,
+                      'New requests',
+                      'Cancellations',
+                      'Payouts',
+                    ],
                   ),
                 ),
                 (
