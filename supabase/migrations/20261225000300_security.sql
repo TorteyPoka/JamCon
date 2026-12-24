@@ -47,7 +47,7 @@ create policy "see studios" on public.studios for select to authenticated using 
   or owner_id = (select auth.uid())
   or (select public.is_admin())
   or exists (select 1 from public.bookings b
-             where b.studio_id = id and b.artist_id = (select auth.uid())));
+             where b.studio_id = studios.id and b.artist_id = (select auth.uid())));
 create policy "register own studio" on public.studios for insert to authenticated
   with check (owner_id = (select auth.uid()) and exists (
     select 1 from public.profiles p

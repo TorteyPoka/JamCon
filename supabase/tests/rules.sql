@@ -122,6 +122,16 @@ select t.login(:other);
 select t.ok(not exists (select 1 from public.bookings), 'other managers see nothing');
 select t.ok(not exists (select 1 from public.payments), 'nor its payment');
 
+-- ---- A studio that goes offline ----
+select t.login(:habib);
+update public.studios set online = false;
+select t.login(:alex);
+select t.ok(exists (select 1 from public.studios), 'artists still see an offline studio they booked');
+select t.login(:bela);
+select t.ok(not exists (select 1 from public.studios), 'others do not');
+select t.login(:habib);
+update public.studios set online = true;
+
 -- ---- A payment that arrives late ----
 set local role postgres;
 select id as late from public.bookings where day = current_date + 6 and slot = 'morning' \gset
