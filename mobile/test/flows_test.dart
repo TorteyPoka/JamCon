@@ -112,20 +112,6 @@ void main() {
       expect(_db.bookingsForArtist(_artist).length, before);
     });
 
-    testWidgets('card payments need valid card details', (tester) async {
-      await startApp(
-        tester,
-        AppPaths.payment('s1', testNow, StudioShift.morning),
-        email: _artist,
-      );
-      await tap(tester, find.byType(TextField).at(0));
-      await tester.enterText(find.byType(TextField).at(0), '4532847190223419');
-      expect(find.text('4532  8471  9022  3419'), findsOneWidget);
-      await tester.enterText(find.byType(TextField).at(1), '0120');
-      await tapText(tester, 'Pay Now (৳750)');
-      expect(find.text('This card has expired.'), findsOneWidget);
-    });
-
     testWidgets('searches and filters studios', (tester) async {
       await startApp(tester, AppPaths.studios, email: _artist);
       await tapText(tester, 'Price');
@@ -181,6 +167,30 @@ void main() {
       await tapText(tester, 'Log Out');
       expect(find.text('Welcome Back'), findsOneWidget);
     });
+
+    testWidgets('deletes the account after asking', (tester) async {
+      await startApp(tester, AppPaths.profile, email: _artist);
+      await tapText(tester, 'Edit Profile');
+      await tapText(tester, 'Delete Account');
+      expect(find.text('Delete Account?'), findsOneWidget);
+      await tapText(tester, 'Delete Account');
+      expect(find.text('Welcome Back'), findsOneWidget);
+    });
+  });
+
+  group('refunds', () {
+    test('end 24 hours before the session', () {
+      final booking = _db.bookingsForArtist(_artist).first;
+      final start = booking.start;
+      expect(
+        booking.refundableAt(start.subtract(const Duration(hours: 24))),
+        isTrue,
+      );
+      expect(
+        booking.refundableAt(start.subtract(const Duration(hours: 23))),
+        isFalse,
+      );
+    });
   });
 
   group('manager', () {
@@ -222,17 +232,27 @@ void main() {
       expect(_db.noticesFor('s2'), isEmpty);
     });
 
-    testWidgets('accepts and rejects requests', (tester) async {
-      await startApp(tester, AppPaths.requests, email: _manager);
-      await tap(tester, find.text('Accept').first);
-      await tapText(tester, 'Confirm');
-      expect(find.text('Siddharth Verma'), findsNothing);
-      await tap(tester, find.text('Reject').first);
-      await tapText(tester, 'Reject');
-      expect(find.text('Parikrama Band'), findsNothing);
-      expect(find.text('Aria G'), findsOneWidget);
-      await tapText(tester, 'Dashboard');
-      expect(find.textContaining('Rejected'), findsOneWidget);
+    testWidgets('is told about a cancellation', (tester) async {
+      await startApp(tester, AppPaths.bookings, email: _artist);
+      await tapText(tester, 'Audio Temple');
+      await tapText(tester, 'Cancel Booking');
+      await tapText(tester, 'Cancel Booking');
+      await tester.runAsync(
+        () => AuthService.instance.signIn(email: _manager, password: 'x'),
+      );
+      await settle(tester);
+      await tap(tester, find.byTooltip('Notifications, 1 new'));
+      expect(find.text('Cancellations'), findsOneWidget);
+      await tap(tester, find.text('Alex Johnson · Room A'));
+      expect(find.text('CANCELLED'), findsWidgets);
+    });
+
+    testWidgets('takes the rest of the price at the desk', (tester) async {
+      await startApp(tester, AppPaths.verify('JC-1903'), email: _manager);
+      await tapText(tester, 'Verify Code');
+      await tapText(tester, 'Mark ৳1,750 as Paid');
+      expect(find.text('Payment Status: Paid in full'), findsOneWidget);
+      expect(find.text('Mark ৳1,750 as Paid'), findsNothing);
     });
 
     testWidgets('verifies a code and starts the session', (tester) async {

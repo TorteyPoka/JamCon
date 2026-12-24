@@ -6,10 +6,13 @@ import '../../../../app/router/navigation.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/app_clock.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/booking.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
@@ -25,9 +28,13 @@ class BookingDetailsScreen extends StatelessWidget {
   final Booking booking;
 
   Future<void> _cancel(BuildContext context) async {
+    final advance = Format.taka(booking.advanceAmount);
     final refund = booking.status == BookingStatus.pending
         ? 'The studio has not confirmed it yet.'
-        : 'The shift is released for other artists.';
+        : booking.refundableAt(AppClock.now())
+        ? 'You get the $advance advance back.'
+        : 'The $advance advance is not refunded less than '
+              '${AppConstants.refundNotice.inHours} hours before the session.';
     final confirmed = await confirmSheet(
       context,
       title: 'Cancel Booking?',
@@ -38,11 +45,11 @@ class BookingDetailsScreen extends StatelessWidget {
       danger: true,
     );
     if (!confirmed || !context.mounted) return;
-    DatabaseService.instance.updateBookingStatus(
-      booking,
-      BookingStatus.cancelled,
+    await runAction(
+      context,
+      () => DatabaseService.instance.cancelBooking(booking),
+      done: 'Booking cancelled',
     );
-    showMessage(context, 'Booking cancelled');
   }
 
   void _contact(BuildContext context, Studio? studio) {
@@ -86,9 +93,8 @@ class BookingDetailsScreen extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
+                  AppImage(
                     studio?.heroImages.first ?? 'assets/images/studio_hero.jpg',
-                    fit: BoxFit.cover,
                   ),
                   Positioned(
                     left: 16,
@@ -202,15 +208,17 @@ class BookingDetailsScreen extends StatelessWidget {
       spacing: 10,
       children: [
         ValueLine(
-          booking.status.isReleased
+          !booking.status.isReleased
+              ? 'Advance Paid Online'
+              : booking.refunded
               ? 'Advance Refunded'
-              : 'Advance Paid Online',
+              : 'Advance Not Refunded',
           Format.taka(booking.advanceAmount),
           valueStyle: AppTypography.sora(13, weight: FontWeight.w600),
         ),
         if (!booking.status.isReleased)
           ValueLine(
-            'To Pay at Studio',
+            booking.deskPaid ? 'Paid at Studio' : 'To Pay at Studio',
             Format.taka(booking.dueAmount),
             valueStyle: AppTypography.sora(
               13,

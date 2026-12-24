@@ -8,6 +8,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../models/app_user.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../services/preferences_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
@@ -62,9 +63,8 @@ class ProfileScreen extends StatelessWidget {
             context,
             title: 'Notifications',
             topics: const [
-              'Booking updates',
-              'Session reminders',
-              'New studios nearby',
+              PreferencesService.bookingUpdates,
+              PreferencesService.sessionReminders,
             ],
           ),
         ),

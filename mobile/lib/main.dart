@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'app/app.dart';
+import 'services/auth_service.dart';
+import 'services/backend/backend.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // TODO(Supabase): initialize Supabase here
-  // await Supabase.initialize(url: 'YOUR_URL', anonKey: 'YOUR_ANON_KEY');
+  await Backend.connect();
   runApp(const JamConApp());
+  await AuthService.instance.restore();
 }

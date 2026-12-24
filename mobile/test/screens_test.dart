@@ -44,8 +44,6 @@ final _screens = <(String, String?, String Function())>[
   ('dashboard', _manager, () => AppPaths.dashboard),
   ('studio_mgmt', _manager, () => AppPaths.manageStudio),
   ('shifts', _manager, () => AppPaths.shifts),
-  ('requests', _manager, () => AppPaths.requests),
-  ('accept_sheet', _manager, () => AppPaths.requests),
   ('active', _manager, () => AppPaths.activeJams),
   ('verify', _manager, () => AppPaths.verify('JC-4091')),
   ('revenue', _manager, () => AppPaths.revenue),
@@ -72,10 +70,6 @@ void main() {
           DatabaseService.instance.reset();
           await startApp(tester, '/onboarding');
           await startApp(tester, path(), email: email, size: size);
-          if (name == 'accept_sheet') {
-            await tester.tap(find.text('Accept').first);
-            await settle(tester);
-          }
           if (name == 'verify') {
             await tester.tap(find.text('Verify Code'));
             await settle(tester);

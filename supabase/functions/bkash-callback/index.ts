@@ -4,7 +4,7 @@
 import { adminClient } from "../_shared/admin.ts";
 import { openBkash, settle } from "../_shared/payments.ts";
 
-const app = Deno.env.get("APP_RETURN_URL") ?? "com.jamcon.app://payment";
+const app = Deno.env.get("APP_RETURN_URL") ?? "jamcon://payment";
 
 Deno.serve(async (request) => {
   const query = new URL(request.url).searchParams;

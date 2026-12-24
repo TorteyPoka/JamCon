@@ -6,24 +6,16 @@ import '../../../../app/router/navigation.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_typography.dart';
-import '../../../../core/utils/app_clock.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../core/utils/helpers.dart';
-import '../../../../models/booking.dart';
-import '../../../../services/auth_service.dart';
-import '../../../../services/database_service.dart';
+import '../../../../services/backend/backend.dart';
 import '../../../../services/payment_service.dart';
-import '../../../../services/preferences_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
-import '../../../../widgets/app_text_field.dart';
 import '../../../../widgets/app_toggle.dart';
 import '../../../../widgets/responsive.dart';
 import '../../../../widgets/surface_card.dart';
-
-import 'package:flutter/services.dart';
 
 import '../../../../models/booking_quote.dart';
 
@@ -37,77 +29,21 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  static const _card = 'Card';
-  static const _netBanking = 'Net Banking';
-
-  final _number = TextEditingController();
-  final _expiry = TextEditingController();
-  final _cvc = TextEditingController();
-  String _method = PreferencesService.instance.paymentMethod;
   bool _paying = false;
 
-  @override
-  void dispose() {
-    _number.dispose();
-    _expiry.dispose();
-    _cvc.dispose();
-    super.dispose();
-  }
-
-  void _select(String method) {
-    if (_method != method) setState(() => _method = method);
-  }
-
-  String? get _cardProblem {
-    if (_method != _card) return null;
-    if (_number.text.replaceAll(' ', '').length != 16) {
-      return 'Enter the 16-digit card number.';
-    }
-    final parts = _expiry.text.split('/');
-    final month = int.tryParse(parts.first) ?? 0;
-    if (_expiry.text.length != 5 || month < 1 || month > 12) {
-      return 'Enter the expiry date as MM/YY.';
-    }
-    final firstInvalidDay = DateTime(2000 + int.parse(parts.last), month + 1);
-    if (!AppClock.now().isBefore(firstInvalidDay)) {
-      return 'This card has expired.';
-    }
-    if (_cvc.text.length < 3) return 'Enter the CVV / CVC.';
-    return null;
-  }
-
   Future<void> _pay() async {
-    final problem = _cardProblem;
-    if (problem != null) return showMessage(context, problem);
-
-    final BookingQuote(:studio, :day, :shift, :advance, :total) = widget.quote;
-    final db = DatabaseService.instance;
-    if (!db.isShiftOpen(studio, day, shift)) {
-      return showMessage(context, 'This shift was just taken. Pick another.');
-    }
-
     setState(() => _paying = true);
     try {
-      final trxId = await PaymentService.instance.pay(
-        method: _method,
-        amount: advance,
-      );
-      final artist = AuthService.instance.currentUser;
-      if (artist == null || !mounted) return;
-      final booking = db.createBooking(
-        artist: artist,
-        studio: studio,
-        date: formatDate(day),
-        shift: shift.key,
-        method: _method,
-        trxId: trxId,
-        total: total,
-        status: BookingStatus.confirmed,
-      );
-      context.go(AppPaths.confirmed(booking.id));
+      final booking = await PaymentService.instance.book(widget.quote);
+      if (mounted) context.go(AppPaths.confirmed(booking.id));
     } catch (e) {
       debugPrint('Payment failed: $e');
-      if (mounted) showMessage(context, 'The payment failed. Try again.');
+      if (mounted) {
+        showMessage(
+          context,
+          describeError(e, fallback: 'The payment failed. Try again.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _paying = false);
     }
@@ -141,65 +77,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
           spacing: 20,
           children: [
             _AmountCard(amount: advance),
-            _Group(
+            // The design's other methods need a payment gateway contract.
+            const _Group(
               title: 'Online Payment Options',
               children: [
-                _MethodRow(
-                  label: 'bKash',
-                  logo: 'assets/images/bkash.png',
-                  selected: _method == 'bKash',
-                  onTap: () => _select('bKash'),
-                ),
-                _MethodRow(
-                  label: 'Rocket',
-                  logo: 'assets/images/rocket.jpg',
-                  selected: _method == 'Rocket',
-                  onTap: () => _select('Rocket'),
-                ),
+                _MethodRow(label: 'bKash', logo: 'assets/images/bkash.png'),
               ],
-            ),
-            _Group(
-              title: 'Credit or Debit Card',
-              children: [
-                _CardForm(
-                  number: _number,
-                  expiry: _expiry,
-                  cvc: _cvc,
-                  selected: _method == _card,
-                  onEdit: () => _select(_card),
-                ),
-              ],
-            ),
-            SurfaceCard(
-              radius: AppRadius.sm,
-              padding: const EdgeInsets.all(14),
-              border: _method == _netBanking
-                  ? AppColors.primary
-                  : AppColors.border,
-              onTap: () => _select(_netBanking),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _netBanking,
-                      style: AppTypography.geist(
-                        14,
-                        weight: _method == _netBanking
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                  if (_method == _netBanking)
-                    const SelectionDot(selected: true, size: 18)
-                  else
-                    const AppIcon(
-                      'arrow_right',
-                      size: 16,
-                      color: AppColors.textSecondaryDark,
-                    ),
-                ],
-              ),
             ),
           ],
         ),
@@ -283,28 +166,20 @@ class _Group extends StatelessWidget {
   );
 }
 
+/// The selected payment method.
 class _MethodRow extends StatelessWidget {
-  const _MethodRow({
-    required this.label,
-    required this.logo,
-    required this.selected,
-    required this.onTap,
-  });
+  const _MethodRow({required this.label, required this.logo});
 
   final String label;
   final String logo;
-  final bool selected;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
+    selected: true,
     child: SurfaceCard(
       radius: AppRadius.sm,
       padding: const EdgeInsets.all(14),
-      border: selected ? AppColors.primary : AppColors.border,
-      onTap: onTap,
+      border: AppColors.primary,
       child: Row(
         children: [
           ClipRRect(
@@ -315,119 +190,12 @@ class _MethodRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: AppTypography.geist(
-                14,
-                weight: selected ? FontWeight.w600 : FontWeight.w400,
-              ),
+              style: AppTypography.geist(14, weight: FontWeight.w600),
             ),
           ),
-          SelectionDot(selected: selected, size: 18),
+          const SelectionDot(selected: true, size: 18),
         ],
       ),
     ),
   );
-}
-
-class _CardForm extends StatelessWidget {
-  const _CardForm({
-    required this.number,
-    required this.expiry,
-    required this.cvc,
-    required this.selected,
-    required this.onEdit,
-  });
-
-  final TextEditingController number;
-  final TextEditingController expiry;
-  final TextEditingController cvc;
-  final bool selected;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) => SurfaceCard(
-    border: selected ? AppColors.primary : AppColors.border,
-    child: Column(
-      spacing: 14,
-      children: [
-        AppTextField(
-          label: 'CARD NUMBER',
-          compact: true,
-          controller: number,
-          hint: '4532  8471  9022  3412',
-          keyboardType: TextInputType.number,
-          autofillHints: const [AutofillHints.creditCardNumber],
-          textInputAction: TextInputAction.next,
-          onTap: onEdit,
-          inputFormatters: const [
-            _GroupedDigits(groups: [4, 4, 4, 4], separator: '  '),
-          ],
-        ),
-        Row(
-          spacing: 12,
-          children: [
-            Expanded(
-              child: AppTextField(
-                label: 'EXPIRY DATE',
-                compact: true,
-                controller: expiry,
-                hint: '12/29',
-                keyboardType: TextInputType.number,
-                autofillHints: const [AutofillHints.creditCardExpirationDate],
-                textInputAction: TextInputAction.next,
-                onTap: onEdit,
-                inputFormatters: const [
-                  _GroupedDigits(groups: [2, 2], separator: '/'),
-                ],
-              ),
-            ),
-            Expanded(
-              child: AppTextField(
-                label: 'CVV / CVC',
-                compact: true,
-                controller: cvc,
-                hint: '***',
-                obscure: true,
-                keyboardType: TextInputType.number,
-                autofillHints: const [AutofillHints.creditCardSecurityCode],
-                onTap: onEdit,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(4),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
-/// Keeps digits only and puts [separator] between the [groups].
-class _GroupedDigits extends TextInputFormatter {
-  const _GroupedDigits({required this.groups, required this.separator});
-
-  final List<int> groups;
-  final String separator;
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final parts = <String>[];
-    var start = 0;
-    for (final size in groups) {
-      if (start >= digits.length) break;
-      final end = (start + size).clamp(0, digits.length);
-      parts.add(digits.substring(start, end));
-      start = end;
-    }
-    final text = parts.join(separator);
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
 }

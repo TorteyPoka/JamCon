@@ -193,6 +193,10 @@ select t.ok((select id = :'first' from public.verify_code(lower(:'code'))), 'the
 select t.fails(format('select public.start_session(%L, %L)', :'first', 'AUTH-000000'), 'wrong_code',
   'no session without the code');
 select t.fails(format('select public.complete_session(%L)', :'first'), 'not_in_progress', 'nor an early finish');
+select t.fails(format('select public.start_session(%L, %L)', :'first', :'code'), 'not_today', 'nor on another day');
+set local role postgres;
+update public.bookings set day = (now() at time zone 'Asia/Dhaka')::date where id = :'first';
+set local role authenticated;
 select public.start_session(:'first', :'code');
 select public.mark_desk_paid(:'first');
 select t.ok((select status = 'in_progress' and desk_paid_at is not null from public.bookings
@@ -219,6 +223,12 @@ select t.login(:alex);
 select t.ok(not (select open from public.day_shifts(:'studio', current_date + 8) where slot = 'night'), 'closed weekly');
 select t.ok(not (select open from public.day_shifts(:'studio', current_date + 22) where slot = 'night'), 'also later');
 select t.ok((select open from public.day_shifts(:'studio', current_date + 15) where slot = 'night'), 'a single day wins');
+
+select t.ok((select count(*) = 1 from public.open_shifts(:'studio', current_date + 8, 14) where slot = 'night'
+  and day = current_date + 15) and not exists (select 1 from public.open_shifts(:'studio', current_date + 8, 14)
+  where slot = 'night' and day = current_date + 8), 'the same over several days');
+select t.fails('select public.become_manager()', 'not_allowed', 'an artist with bookings stays an artist');
+select t.login(:bela);
 
 -- ---- Reminders ----
 set local role postgres;

@@ -37,7 +37,7 @@ Deno.serve(async (request) => {
         .select("provider_payment_id")
         .eq("booking_id", booking.id).eq("status", "created");
       for (const payment of open ?? []) {
-        await settle(db, bkash, payment.provider_payment_id, true);
+        await settle(db, bkash, payment.provider_payment_id, false);
       }
       const { data: now } = await db.from("bookings").select("status")
         .eq("id", booking.id).single();

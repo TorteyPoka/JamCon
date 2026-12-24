@@ -1,23 +1,39 @@
 import 'package:flutter/foundation.dart';
 
-/// Settings of the signed-in user, kept in memory.
-/// TODO(MongoDB): store these with the user document.
+import 'database_service.dart';
+
+/// Settings of the signed-in user.
 class PreferencesService extends ChangeNotifier {
   PreferencesService._();
   static final PreferencesService instance = PreferencesService._();
 
-  /// The topic of a manager's notices about paid bookings.
+  // The topics people can switch off.
   static const newBookings = 'New bookings';
+  static const cancellations = 'Cancellations';
+  static const bookingUpdates = 'Booking updates';
+  static const sessionReminders = 'Session reminders';
+
+  /// The kind of notification behind each topic, as the database names it.
+  static const _kinds = {
+    newBookings: 'booking_confirmed',
+    cancellations: 'booking_cancelled',
+    bookingUpdates: 'booking_cancelled',
+    sessionReminders: 'session_reminder',
+  };
 
   final Map<String, bool> _notifications = {};
-  String _paymentMethod = 'bKash';
   String _payoutName = '';
   String _payoutNumber = '';
 
-  /// The method that is preselected at checkout.
-  String get paymentMethod => _paymentMethod;
-  set paymentMethod(String value) {
-    _paymentMethod = value;
+  void load({
+    required Map<String, dynamic> topics,
+    required Map<dynamic, dynamic>? payout,
+  }) {
+    _notifications
+      ..clear()
+      ..addAll(topics.cast<String, bool>());
+    _payoutName = '${payout?['holder'] ?? ''}';
+    _payoutNumber = '${payout?['number'] ?? ''}';
     notifyListeners();
   }
 
@@ -29,12 +45,19 @@ class PreferencesService extends ChangeNotifier {
     _payoutName = name;
     _payoutNumber = number;
     notifyListeners();
+    DatabaseService.instance.save(
+      (remote) => remote.savePayoutAccount(name, number),
+    );
   }
 
-  bool notifies(String topic) => _notifications[topic] ?? true;
+  bool notifies(String topic) => _notifications[_kinds[topic]] ?? true;
 
   void setNotifies(String topic, bool value) {
-    _notifications[topic] = value;
+    _notifications[_kinds[topic]!] = value;
     notifyListeners();
+    final topics = Map.of(_notifications);
+    DatabaseService.instance.save(
+      (remote) => remote.saveProfile({'notifications': topics}),
+    );
   }
 }

@@ -32,8 +32,8 @@ class ManagerProfileScreen extends StatelessWidget {
       'Open Studio Settings, tap the shift until it says unavailable and save.',
     ),
     (
-      'When is a request final?',
-      'Once you accept it, the shift is reserved and the artist is confirmed.',
+      'When is a booking final?',
+      'As soon as the artist has paid the advance. You are notified about it.',
     ),
   ];
 
@@ -123,9 +123,7 @@ class ManagerProfileScreen extends StatelessWidget {
                     title: 'Notification Preferences',
                     topics: const [
                       PreferencesService.newBookings,
-                      'New requests',
-                      'Cancellations',
-                      'Payouts',
+                      PreferencesService.cancellations,
                     ],
                   ),
                 ),

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
+import '../core/constants/app_constants.dart';
 import '../core/utils/app_clock.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/helpers.dart';
@@ -11,33 +14,37 @@ import '../models/revenue.dart';
 import '../models/studio.dart';
 import '../models/studio_shift.dart';
 import 'auth_service.dart';
+import 'backend/backend.dart';
+import 'backend/remote_store.dart';
 import 'demo_data.dart';
+import 'preferences_service.dart';
 
-/// Database placeholder (in-memory demo data).
-/// TODO(MongoDB): replace each method with an API / MongoDB call.
-/// Methods are synchronous now; make them `Future` when the real DB is added.
+/// What the signed-in person sees. The screens read from this copy; changes go
+/// to Supabase as well. Without a backend it holds the sample data.
 class DatabaseService extends ChangeNotifier {
   DatabaseService._() {
-    _seed();
+    if (remote == null) _seed();
   }
   static final DatabaseService instance = DatabaseService._();
 
-  // TODO(MongoDB): collection "studios"
+  final RemoteStore? remote = Backend.client == null
+      ? null
+      : RemoteStore(Backend.client!);
+
+  /// Shows a message about a change that could not be saved.
+  void Function(String message)? onProblem;
+
   final List<Studio> _studios = [];
-
-  // TODO(MongoDB): collection "bookings"
   final List<Booking> _bookings = [];
-
-  // TODO(MongoDB): collections "bookmarks", "views", "notes", "availability"
   final Set<String> _bookmarks = {};
   final List<String> _recentlyViewed = [];
   final List<String> _notes = [];
   final Map<String, ShiftAvailability> _availability = {};
   final Map<String, List<ActivityEntry>> _activity = {};
-
-  // TODO(MongoDB): collection "notifications", with a push to the manager's
-  // phone. For now they only show inside the app.
   final List<BookingNotice> _notices = [];
+  int _payoutBalance = 0;
+  DateTime? _loadedAt;
+  RealtimeChannel? _channel;
 
   static final _random = Random();
 
@@ -89,6 +96,108 @@ class DatabaseService extends ChangeNotifier {
       ];
   }
 
+  // ---- Loading from Supabase ----
+
+  /// Fetches everything again. With [cachedFirst] the copy on the phone is
+  /// used if there is one, so that the app also opens without a connection.
+  Future<AppUser> load({bool cachedFirst = false}) async {
+    final remote = this.remote!;
+    var snapshot = cachedFirst ? await remote.cached() : null;
+    if (snapshot == null) {
+      snapshot = await remote.load();
+      _loadedAt = DateTime.now();
+      unawaited(remote.cache(snapshot));
+    }
+    _apply(snapshot);
+    _channel ??= remote.listen(AuthService.instance.refresh);
+    return remote.userOf(snapshot);
+  }
+
+  bool get isStale =>
+      _loadedAt == null ||
+      DateTime.now().difference(_loadedAt!) > const Duration(minutes: 1);
+
+  void _apply(Snapshot data) {
+    List<Map<dynamic, dynamic>> rows(String key) =>
+        (data[key] as List).cast<Map<dynamic, dynamic>>();
+    final remote = this.remote!;
+    _studios
+      ..clear()
+      ..addAll(rows('studios').map(remote.studioOf));
+    // The screens expect the oldest first.
+    _bookings
+      ..clear()
+      ..addAll(rows('bookings').reversed.map(remote.bookingOf));
+    _bookmarks
+      ..clear()
+      ..addAll(rows('bookmarks').map((r) => '${r['studio_id']}'));
+    _recentlyViewed
+      ..clear()
+      ..addAll(rows('views').map((r) => '${r['studio_id']}'));
+    _notes
+      ..clear()
+      ..addAll((data['notes'] as List).cast<String>());
+    _availability.clear();
+    for (final row in rows('shift_settings')) {
+      final studio = '${row['studio_id']}';
+      final slot = StudioShift.values.byName('${row['slot']}');
+      final key = row['day'] == null
+          ? _weekdayKey(studio, row['weekday'] as int, slot)
+          : _dayKey(studio, '${row['day']}', slot);
+      _availability[key] = ShiftAvailability.values.byName('${row['status']}');
+    }
+    final byUid = {for (final b in _bookings) b.uid: b};
+    _notices
+      ..clear()
+      ..addAll([
+        for (final row in rows('notifications'))
+          if (byUid[row['booking_id']] case final booking?)
+            BookingNotice(
+              booking,
+              cancelled: row['kind'] == 'booking_cancelled',
+              read: row['read_at'] != null,
+            ),
+      ]);
+    _payoutBalance = data['payout_balance'] as int? ?? 0;
+    PreferencesService.instance.load(
+      topics: Map<String, dynamic>.from(
+        (data['profile'] as Map)['notifications'] as Map,
+      ),
+      payout: data['payout_account'] as Map?,
+    );
+    notifyListeners();
+  }
+
+  /// Forgets everything about the person who signed out.
+  Future<void> clear() async {
+    final channel = _channel;
+    _channel = null;
+    _loadedAt = null;
+    for (final list in [_studios, _bookings, _recentlyViewed, _notes]) {
+      list.clear();
+    }
+    _bookmarks.clear();
+    _notices.clear();
+    _availability.clear();
+    _openShifts.clear();
+    if (channel != null) await remote!.stopListening(channel);
+    await remote!.clearCache();
+  }
+
+  /// Saves a change that already shows on the screen. If that fails, says so
+  /// and goes back to what is saved.
+  Future<void> save(Future<void> Function(RemoteStore remote) change) async {
+    final remote = this.remote;
+    if (remote == null) return;
+    try {
+      await change(remote);
+    } catch (e) {
+      debugPrint('Saving failed: $e');
+      onProblem?.call(describeError(e, fallback: 'Could not save. Try again.'));
+      await AuthService.instance.refresh();
+    }
+  }
+
   // ---- Studios ----
 
   List<Studio> getStudios() => List.unmodifiable(_studios);
@@ -98,7 +207,6 @@ class DatabaseService extends ChangeNotifier {
 
   /// Finds the studio owned by this user, or creates one (first login).
   Studio studioForOwner(AppUser user) {
-    // TODO(MongoDB): find studio by ownerId, insert if missing
     return _studios.firstWhere(
       (s) => s.ownerId == user.id,
       orElse: () {
@@ -116,8 +224,23 @@ class DatabaseService extends ChangeNotifier {
   }
 
   void updateStudio(Studio studio) {
-    // TODO(MongoDB): update studio document (rate, shifts)
     notifyListeners();
+    save((remote) => remote.saveStudio(studio));
+  }
+
+  Future<void> addStudioPhoto(Studio studio, Uint8List photo) async {
+    if (remote == null) {
+      studio.addedPhotos.add(photo);
+      return notifyListeners();
+    }
+    await save((remote) => remote.addStudioPhoto(studio, photo));
+    await AuthService.instance.refresh();
+  }
+
+  Future<void> removeStudioPhoto(Studio studio, String url) async {
+    studio.photos.remove(url);
+    notifyListeners();
+    await save((remote) => remote.removeStudioPhoto(studio, url));
   }
 
   bool isBookmarked(String studioId) => _bookmarks.contains(studioId);
@@ -125,16 +248,20 @@ class DatabaseService extends ChangeNotifier {
   void toggleBookmark(String studioId) {
     if (!_bookmarks.remove(studioId)) _bookmarks.add(studioId);
     notifyListeners();
+    final saved = _bookmarks.contains(studioId);
+    save((remote) => remote.setBookmark(studioId, saved));
   }
 
   /// The studio the artist opened last.
-  Studio? get lastViewed => studioById(_recentlyViewed.last);
+  Studio? get lastViewed =>
+      _recentlyViewed.reversed.map(studioById).nonNulls.firstOrNull;
 
   void markViewed(String studioId) {
     _recentlyViewed
       ..remove(studioId)
       ..add(studioId);
     notifyListeners();
+    save((remote) => remote.markViewed(studioId));
   }
 
   // ---- Shift availability ----
@@ -161,7 +288,6 @@ class DatabaseService extends ChangeNotifier {
     Map<StudioShift, ShiftAvailability> shifts, {
     required bool weekly,
   }) {
-    // TODO(MongoDB): save the studio's availability
     shifts.forEach((slot, value) {
       final dayKey = _dayKey(studioId, formatDate(day), slot);
       if (weekly) {
@@ -172,11 +298,37 @@ class DatabaseService extends ChangeNotifier {
       }
     });
     notifyListeners();
+    save((remote) => remote.saveShifts(studioId, day, shifts, weekly: weekly));
   }
+
+  /// The open shifts of a studio by `studio|date`, as far as they are loaded.
+  final Map<String, Set<StudioShift>> _openShifts = {};
+
+  /// Loads which shifts artists can book in the two weeks from [day].
+  Future<void> loadShifts(String studioId, DateTime day) async {
+    final remote = this.remote;
+    if (remote == null) return;
+    final open = await remote.openShifts(
+      studioId,
+      day,
+      AppConstants.bookingWindowDays,
+    );
+    for (final MapEntry(:key, :value) in open.entries) {
+      _openShifts['$studioId|$key'] = value;
+    }
+    notifyListeners();
+  }
+
+  bool shiftsLoaded(String studioId, DateTime day) =>
+      remote == null || _openShifts.containsKey('$studioId|${formatDate(day)}');
 
   /// Whether an artist can still book [slot] on [day].
   bool isShiftOpen(Studio studio, DateTime day, StudioShift slot) {
     final start = DateTime(day.year, day.month, day.day, slot.startHour);
+    if (remote != null) {
+      final open = _openShifts['${studio.id}|${formatDate(day)}'];
+      return (open?.contains(slot) ?? false) && start.isAfter(AppClock.now());
+    }
     return studio.shifts.contains(slot.key) &&
         availability(studio.id, day, slot) != ShiftAvailability.unavailable &&
         !isSlotBooked(studio.id, formatDate(day), slot.key) &&
@@ -188,7 +340,6 @@ class DatabaseService extends ChangeNotifier {
 
   /// The booking that holds a shift. A request only holds it once accepted.
   Booking? bookingInSlot(String studioId, String date, String shift) {
-    // TODO(MongoDB): query bookings by studioId + date + shift
     return _bookings
         .where(
           (b) =>
@@ -213,7 +364,6 @@ class DatabaseService extends ChangeNotifier {
     int? total,
     BookingStatus status = BookingStatus.pending,
   }) {
-    // TODO(MongoDB): insert booking document
     final number = 1000 + _random.nextInt(9000);
     final booking = Booking(
       id: 'JC-${date.replaceAll('-', '')}-${number.toString().substring(1)}',
@@ -253,12 +403,12 @@ class DatabaseService extends ChangeNotifier {
     );
   }
 
-  /// The paid bookings a manager was told about, newest first. A booking that
-  /// was cancelled since then is left out.
+  /// What a manager was told about, newest first. The first notice about a
+  /// booking that was cancelled since then is left out.
   List<BookingNotice> noticesFor(String studioId) => [
     for (final notice in _notices)
       if (notice.booking.studioId == studioId &&
-          !notice.booking.status.isReleased)
+          notice.cancelled == notice.booking.status.isReleased)
         notice,
   ];
 
@@ -267,6 +417,7 @@ class DatabaseService extends ChangeNotifier {
       notice.read = true;
     }
     notifyListeners();
+    save((remote) => remote.markNotificationsRead());
   }
 
   /// Six characters without the ones that read alike, such as `AUTH-7X9K2M`.
@@ -279,8 +430,10 @@ class DatabaseService extends ChangeNotifier {
   Booking? bookingById(String id) =>
       _bookings.where((b) => b.id == id).firstOrNull;
 
+  Booking? bookingByUid(String uid) =>
+      _bookings.where((b) => b.uid == uid).firstOrNull;
+
   List<Booking> bookingsForArtist(String artistId) {
-    // TODO(MongoDB): find bookings by artistId
     return _bookings
         .where((b) => b.artistId == artistId)
         .toList()
@@ -289,7 +442,6 @@ class DatabaseService extends ChangeNotifier {
   }
 
   List<Booking> bookingsForStudio(String studioId) {
-    // TODO(MongoDB): find bookings by studioId
     return _bookings
         .where((b) => b.studioId == studioId)
         .toList()
@@ -317,32 +469,54 @@ class DatabaseService extends ChangeNotifier {
     return day != 0 ? day : a.slot.startHour - b.slot.startHour;
   }
 
+  /// Changes the sample data only.
   void updateBookingStatus(Booking booking, BookingStatus status) {
-    // TODO(MongoDB): update booking status
     booking.status = status;
     notifyListeners();
   }
 
-  /// The manager's answer to a request.
-  void answerRequest(Booking booking, {required bool accept}) {
-    _log(
-      booking.studioId,
-      ActivityEntry(
-        accepted: accept,
-        before: accept ? 'Accepted ' : 'Rejected ',
-        name: booking.artistName,
-        after: "'s request for ${booking.room}",
-      ),
-    );
-    updateBookingStatus(
-      booking,
-      accept ? BookingStatus.confirmed : BookingStatus.rejected,
-    );
+  /// Runs [change] on the server and loads the result. Without a backend it
+  /// changes the sample data with [demo].
+  Future<void> _change(
+    Future<void> Function(RemoteStore remote) change,
+    void Function() demo,
+  ) async {
+    if (remote case final remote?) {
+      await change(remote);
+      await AuthService.instance.refresh();
+    } else {
+      demo();
+      notifyListeners();
+    }
   }
 
-  /// Finds a confirmed booking by its `AUTH-…` code or its `JC-…` reference.
-  Booking? findByCode(String studioId, String input) {
-    // TODO(MongoDB): verify the code on the server
+  /// Artists get the advance back until 24 hours before the session.
+  Future<void> cancelBooking(Booking booking) =>
+      _change((remote) => remote.cancelBooking(booking.uid), () {
+        booking
+          ..status = BookingStatus.cancelled
+          ..refunded = booking.refundableAt(AppClock.now());
+        _notices.insert(0, BookingNotice(booking, cancelled: true));
+        _log(
+          booking.studioId,
+          ActivityEntry(
+            accepted: false,
+            before: 'Cancelled slot for ',
+            name: booking.artistName,
+            after: booking.refunded ? ' · Refunded' : '',
+          ),
+        );
+      });
+
+  /// Finds the studio's booking by its `AUTH-…` code or `JC-…` reference.
+  Future<Booking?> findByCode(String studioId, String input) async {
+    if (remote case final remote?) {
+      final uid = await remote.verifyCode(input);
+      if (uid == null) return null;
+      Booking? find() => _bookings.where((b) => b.uid == uid).firstOrNull;
+      if (find() == null) await AuthService.instance.refresh();
+      return find();
+    }
     String clean(String s) =>
         s.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
     final code = clean(input);
@@ -357,6 +531,22 @@ class DatabaseService extends ChangeNotifier {
         .firstOrNull;
   }
 
+  Future<void> startSession(Booking booking, String code) => _change(
+    (remote) => remote.startSession(booking.uid, code),
+    () => booking.status = BookingStatus.inProgress,
+  );
+
+  Future<void> completeSession(Booking booking) => _change(
+    (remote) => remote.completeSession(booking.uid),
+    () => booking.status = BookingStatus.completed,
+  );
+
+  /// The studio received the rest of the price at the desk.
+  Future<void> markDeskPaid(Booking booking) => _change(
+    (remote) => remote.markDeskPaid(booking.uid),
+    () => booking.deskPaid = true,
+  );
+
   // ---- JamNotes ----
 
   List<String> get notes => List.unmodifiable(_notes);
@@ -366,24 +556,100 @@ class DatabaseService extends ChangeNotifier {
       ..clear()
       ..addAll(notes);
     notifyListeners();
+    final lines = List.of(notes);
+    save((remote) => remote.saveNotes(lines));
   }
 
   // ---- Studio dashboard and revenue ----
 
-  /// Only the demo studio has sample figures. A new studio starts at zero.
+  /// Only the demo studio has sample figures. The others are worked out from
+  /// their bookings.
   static bool _hasSamples(String studioId) => studioId == 's1';
 
-  List<ActivityEntry> activityFor(String studioId) =>
-      List.unmodifiable(_activity[studioId] ?? const []);
+  List<ActivityEntry> activityFor(String studioId) {
+    if (remote == null) {
+      return List.unmodifiable(_activity[studioId] ?? const []);
+    }
+    return [
+      for (final b in bookingsForStudio(studioId))
+        if (b.status.isReleased)
+          ActivityEntry(
+            accepted: false,
+            before: 'Cancelled slot for ',
+            name: b.artistName,
+            after: b.refunded ? ' · Refunded' : '',
+          )
+        else
+          ActivityEntry(
+            accepted: true,
+            before: '',
+            name: b.artistName,
+            after: ' booked ${b.room}',
+          ),
+    ];
+  }
 
   void _log(String studioId, ActivityEntry entry) =>
       (_activity[studioId] ??= []).insert(0, entry);
 
-  /// TODO(MongoDB): sum the studio's payments instead of these sample figures.
-  RevenueSummary revenue(String studioId, RevenuePeriod period) =>
-      _hasSamples(studioId)
-      ? _sampleRevenue(period)
-      : const RevenueSummary(completed: 0, pending: 0, refunds: 0);
+  /// The studio's share of a booking, without JamCon's fee. Of one that was
+  /// cancelled too late it keeps the advance.
+  static int _share(Booking b) => !b.status.isReleased
+      ? b.sessionFee
+      : b.refunded
+      ? 0
+      : max(0, b.advanceAmount - AppConstants.platformFee);
+
+  /// Whether the studio has earned its share.
+  static bool _isEarned(Booking b) =>
+      !b.status.isActive ||
+      b.start
+          .add(const Duration(hours: StudioShift.hours))
+          .isBefore(AppClock.now());
+
+  RevenueSummary revenue(String studioId, RevenuePeriod period) {
+    if (_hasSamples(studioId)) return _sampleRevenue(period);
+    final today = AppClock.today;
+    DateTime day(int offset) =>
+        DateTime(today.year, today.month, today.day + offset);
+    final monday = 1 - today.weekday;
+    final (from, to, before) = switch (period) {
+      RevenuePeriod.today => (day(0), day(1), day(-1)),
+      RevenuePeriod.week => (day(monday), day(monday + 7), day(monday - 7)),
+      RevenuePeriod.month => (
+        DateTime(today.year, today.month),
+        DateTime(today.year, today.month + 1),
+        DateTime(today.year, today.month - 1),
+      ),
+      RevenuePeriod.allTime => (DateTime(2000), DateTime(3000), DateTime(2000)),
+    };
+    List<Booking> between(DateTime from, DateTime to) => [
+      for (final b in bookingsForStudio(studioId))
+        if (!b.day.isBefore(from) && b.day.isBefore(to)) b,
+    ];
+    int sum(Iterable<Booking> bookings, int Function(Booking) amount) =>
+        bookings.fold(0, (total, b) => total + amount(b));
+
+    final now = between(from, to);
+    final completed = sum(now.where(_isEarned), _share);
+    final pending = sum(now.where((b) => !_isEarned(b)), _share);
+    final last = sum(between(before, from), _share);
+    return RevenueSummary(
+      completed: completed,
+      pending: pending,
+      refunds: sum(now.where((b) => b.refunded), (b) => b.advanceAmount),
+      total: completed + pending,
+      change: last == 0 ? null : (completed + pending - last) * 100 / last,
+    );
+  }
+
+  /// What the studio can ask JamCon to pay out.
+  int payoutAvailable(String studioId) => remote == null
+      ? revenue(studioId, RevenuePeriod.month).completed
+      : _payoutBalance;
+
+  Future<void> requestPayout(String studioId) =>
+      _change((remote) => remote.requestPayout(studioId), () {});
 
   static RevenueSummary _sampleRevenue(RevenuePeriod period) =>
       switch (period) {
@@ -413,13 +679,26 @@ class DatabaseService extends ChangeNotifier {
       };
 
   /// Monday to Sunday, as a share of the best day.
-  List<double> weeklyTrend(String studioId) => _hasSamples(studioId)
-      ? const [.4, .55, .85, .6, .9, 1, .75]
-      : List.filled(7, 0);
+  List<double> weeklyTrend(String studioId) {
+    if (_hasSamples(studioId)) return const [.4, .55, .85, .6, .9, 1, .75];
+    final today = AppClock.today;
+    final days = List.filled(7, 0);
+    for (final b in bookingsForStudio(studioId)) {
+      final i = b.day
+          .difference(
+            DateTime(today.year, today.month, today.day - today.weekday + 1),
+          )
+          .inDays;
+      if (i >= 0 && i < 7) days[i] += _share(b);
+    }
+    final best = days.reduce(max);
+    return [for (final day in days) best == 0 ? 0 : day / best];
+  }
 
   /// Bookings from before the sample data starts.
   int totalBookings(String studioId) =>
-      bookingsForStudio(studioId).length + (_hasSamples(studioId) ? 148 : 0);
+      bookingsForStudio(studioId).where((b) => !b.status.isReleased).length +
+      (_hasSamples(studioId) ? 148 : 0);
 
   /// The figures on the artist's profile. The demo artist has a history that
   /// is older than the sample bookings.
@@ -435,7 +714,21 @@ class DatabaseService extends ChangeNotifier {
   }
 
   List<RevenueTransaction> transactions(String studioId) {
-    if (!_hasSamples(studioId)) return const [];
+    if (!_hasSamples(studioId)) {
+      return [
+        for (final b in bookingsForStudio(studioId).take(20))
+          RevenueTransaction(
+            b.artistName,
+            '${Format.shortDate(b.day)} · ${b.status.label}',
+            b.refunded ? -b.advanceAmount : _share(b),
+            b.refunded
+                ? TransactionStatus.refunded
+                : _isEarned(b)
+                ? TransactionStatus.received
+                : TransactionStatus.pending,
+          ),
+      ];
+    }
     final today = AppClock.today;
     String day(int back) {
       final d = DateTime(today.year, today.month, today.day - back);

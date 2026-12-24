@@ -127,7 +127,7 @@ abstract final class AppRouter {
               (state) => ManagerBookingsScreen(
                 tab: ManagerBookingsTab.values.firstWhere(
                   (tab) => tab.name == state.uri.queryParameters['tab'],
-                  orElse: () => ManagerBookingsTab.requests,
+                  orElse: () => ManagerBookingsTab.active,
                 ),
               ),
               routes: [
@@ -200,8 +200,10 @@ abstract final class AppRouter {
           items: items,
           selected: shell.currentIndex,
           // Tapping the open tab returns to its first screen.
-          onSelected: (i) =>
-              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          onSelected: (i) {
+            shell.goBranch(i, initialLocation: i == shell.currentIndex);
+            AuthService.instance.refreshIfStale();
+          },
         ),
       ),
     ),
@@ -210,7 +212,13 @@ abstract final class AppRouter {
     ],
   );
 
-  static Widget _dateShift(GoRouterState state) {
+  /// Rebuilds when the data was loaded again, which replaces the models.
+  static Widget _live(Widget Function() build) => ListenableBuilder(
+    listenable: DatabaseService.instance,
+    builder: (_, _) => build(),
+  );
+
+  static Widget _dateShift(GoRouterState state) => _live(() {
     final studio = DatabaseService.instance.studioById(
       state.pathParameters['id']!,
     );
@@ -220,12 +228,12 @@ abstract final class AppRouter {
       initialShift: StudioShift.values
           .asNameMap()[state.uri.queryParameters['shift']],
     );
-  }
+  });
 
   static Widget _withQuote(
     GoRouterState state,
     Widget Function(BookingQuote quote) build,
-  ) {
+  ) => _live(() {
     final studio = DatabaseService.instance.studioById(
       state.pathParameters['id']!,
     );
@@ -236,13 +244,13 @@ abstract final class AppRouter {
       return const _NotFound();
     }
     return build(BookingQuote(studio: studio, day: day, shift: shift));
-  }
+  });
 
   /// Artists only see their own bookings.
   static Widget _withBooking(
     GoRouterState state,
     Widget Function(Booking booking) build,
-  ) {
+  ) => _live(() {
     final booking = DatabaseService.instance.bookingById(
       state.pathParameters['id']!,
     );
@@ -250,7 +258,7 @@ abstract final class AppRouter {
             booking.artistId != AuthService.instance.currentUser?.id
         ? const _NotFound()
         : build(booking);
-  }
+  });
 }
 
 class _NotFound extends StatelessWidget {

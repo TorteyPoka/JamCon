@@ -180,32 +180,6 @@ abstract final class DemoData {
       reference: 'JC-5520',
       status: BookingStatus.completed,
     ),
-    _booking(
-      day: 3,
-      slot: StudioShift.afternoon,
-      artist: 'Siddharth Verma',
-      artistPhoto: '$_images/artist_siddharth.png',
-      reference: 'JC-6107',
-      requestedAgo: const Duration(hours: 2),
-    ),
-    _booking(
-      day: 4,
-      slot: StudioShift.evening,
-      artist: 'Parikrama Band',
-      artistPhoto: '$_images/artist_parikrama.png',
-      room: 'Premium Stage',
-      reference: 'JC-6112',
-      requestedAgo: const Duration(hours: 4),
-    ),
-    _booking(
-      day: 6,
-      slot: StudioShift.morning,
-      artist: 'Aria G',
-      artistPhoto: '$_images/artist_aria.png',
-      room: 'Vocal Room',
-      reference: 'JC-6093',
-      requestedAgo: const Duration(days: 1),
-    ),
   ];
 
   static Booking _booking({

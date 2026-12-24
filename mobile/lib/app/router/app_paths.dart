@@ -34,8 +34,8 @@ abstract final class AppPaths {
   static const manager = '/manager';
   static const dashboard = '/manager/dashboard';
   static const revenue = '/manager/dashboard/revenue';
-  static const requests = '/manager/bookings?tab=requests';
   static const activeJams = '/manager/bookings?tab=active';
+  static const pastJams = '/manager/bookings?tab=past';
   static const managerBookings = '/manager/bookings';
   static const manageStudio = '/manager/studio';
   static const managerProfile = '/manager/profile';

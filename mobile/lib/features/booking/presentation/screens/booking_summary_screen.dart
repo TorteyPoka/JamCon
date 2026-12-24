@@ -10,6 +10,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/studio.dart';
 import '../../../../models/studio_shift.dart';
+import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_page.dart';
@@ -99,12 +100,7 @@ class _StudioCard extends StatelessWidget {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: Image.asset(
-            studio.image,
-            width: 64,
-            height: 64,
-            fit: BoxFit.cover,
-          ),
+          child: AppImage(studio.image, width: 64, height: 64),
         ),
         Expanded(
           child: Column(

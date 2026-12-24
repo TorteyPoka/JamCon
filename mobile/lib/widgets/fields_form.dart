@@ -13,6 +13,7 @@ class FieldsForm extends StatefulWidget {
     required this.validate,
     required this.onSave,
     this.saveLabel = 'Save Changes',
+    this.footer,
   });
 
   /// Label, current value and keyboard of each field.
@@ -22,6 +23,9 @@ class FieldsForm extends StatefulWidget {
   final String? Function(List<String> values) validate;
   final ValueChanged<List<String>> onSave;
   final String saveLabel;
+
+  /// Shown under the save button.
+  final Widget? footer;
 
   @override
   State<FieldsForm> createState() => _FieldsFormState();
@@ -69,6 +73,7 @@ class _FieldsFormState extends State<FieldsForm> {
           style: AppTypography.geist(12, color: AppColors.danger),
         ),
       AppButton(widget.saveLabel, onPressed: _save),
+      ?widget.footer,
     ],
   );
 }

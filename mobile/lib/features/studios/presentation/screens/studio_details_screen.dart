@@ -11,6 +11,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../models/studio.dart';
 import '../../../../models/studio_shift.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
@@ -21,16 +22,29 @@ import '../../../../widgets/surface_card.dart';
 
 import 'dart:ui' show PointerDeviceKind;
 
-class StudioDetailsScreen extends StatelessWidget {
+class StudioDetailsScreen extends StatefulWidget {
   const StudioDetailsScreen({super.key, required this.studioID});
 
   final String studioID;
 
   @override
+  State<StudioDetailsScreen> createState() => _StudioDetailsScreenState();
+}
+
+class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    DatabaseService.instance
+        .loadShifts(widget.studioID, AppClock.today)
+        .catchError((Object e) => debugPrint('Loading shifts failed: $e'));
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: DatabaseService.instance,
     builder: (context, _) {
-      final studio = DatabaseService.instance.studioById(studioID);
+      final studio = DatabaseService.instance.studioById(widget.studioID);
       if (studio == null) {
         return AppPage(
           header: ScreenHeader(
@@ -161,8 +175,7 @@ class _HeroState extends State<_Hero> {
             child: PageView(
               onPageChanged: (page) => setState(() => _page = page),
               children: [
-                for (final image in studio.heroImages)
-                  Image.asset(image, fit: BoxFit.cover),
+                for (final image in studio.heroImages) AppImage(image),
               ],
             ),
           ),
@@ -257,7 +270,7 @@ class _Title extends StatelessWidget {
               children: [
                 const AppIcon('star', size: 14, color: AppColors.warning),
                 Text(
-                  '${studio.rating}',
+                  studio.rating > 0 ? '${studio.rating}' : 'New',
                   style: AppTypography.geist(12, weight: FontWeight.w700),
                 ),
                 if (studio.reviewCount > 0)

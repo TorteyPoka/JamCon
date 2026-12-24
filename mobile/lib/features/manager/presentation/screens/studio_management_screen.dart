@@ -10,6 +10,7 @@ import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
+import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/app_sheet.dart';
@@ -99,8 +100,7 @@ class StudioManagementScreen extends StatelessWidget {
   Future<void> _addPhoto(Studio studio) async {
     final photo = await pickPhoto();
     if (photo == null) return;
-    studio.addedPhotos.add(photo);
-    DatabaseService.instance.updateStudio(studio);
+    await DatabaseService.instance.addStudioPhoto(studio, photo);
   }
 
   @override
@@ -164,9 +164,11 @@ class _Cover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    final color = studio.online
-        ? AppColors.success
-        : AppColors.textSecondaryDark;
+    final (label, color) = !studio.approved
+        ? ('● WAITING FOR APPROVAL', AppColors.secondary)
+        : studio.online
+        ? ('● ONLINE', AppColors.success)
+        : ('● OFFLINE', AppColors.textSecondaryDark);
     return SizedBox(
       height: 160 + top,
       width: double.infinity,
@@ -182,6 +184,12 @@ class _Cover extends StatelessWidget {
               label: 'Visible to artists',
               child: GestureDetector(
                 onTap: () {
+                  if (!studio.approved) {
+                    return showMessage(
+                      context,
+                      'JamCon checks new studios before artists see them.',
+                    );
+                  }
                   studio.online = !studio.online;
                   DatabaseService.instance.updateStudio(studio);
                   showMessage(
@@ -192,7 +200,7 @@ class _Cover extends StatelessWidget {
                   );
                 },
                 child: StatusBadge(
-                  studio.online ? '● ONLINE' : '● OFFLINE',
+                  label,
                   color: color,
                   fill: AppColors.scrim,
                   fontSize: 11,
@@ -285,7 +293,6 @@ class _Photos extends StatelessWidget {
               onPressed: () {
                 Navigator.pop(sheet);
                 remove();
-                DatabaseService.instance.updateStudio(studio);
               },
             ),
         ],
@@ -329,13 +336,21 @@ class _Photos extends StatelessWidget {
               ),
             ),
             for (final path in studio.photos)
-              _tile(context, AssetImage(path), null),
-            for (final bytes in studio.addedPhotos)
               _tile(
                 context,
-                MemoryImage(bytes),
-                () => studio.addedPhotos.remove(bytes),
+                imageFor(path),
+                isWebImage(path)
+                    ? () => DatabaseService.instance.removeStudioPhoto(
+                        studio,
+                        path,
+                      )
+                    : null,
               ),
+            for (final bytes in studio.addedPhotos)
+              _tile(context, MemoryImage(bytes), () {
+                studio.addedPhotos.remove(bytes);
+                DatabaseService.instance.updateStudio(studio);
+              }),
           ],
         ),
       ),

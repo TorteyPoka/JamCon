@@ -8,6 +8,7 @@ import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/studio.dart';
+import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
@@ -90,8 +91,7 @@ class _StudioListScreenState extends State<StudioListScreen> {
   Future<void> _refresh() async {
     if (_refreshing) return;
     setState(() => _refreshing = true);
-    // TODO(MongoDB): reload the studios
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await AuthService.instance.refresh();
     if (mounted) setState(() => _refreshing = false);
   }
 
@@ -204,7 +204,10 @@ class _StudioListScreenState extends State<StudioListScreen> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: DatabaseService.instance,
     builder: (context, _) {
-      final all = DatabaseService.instance.getStudios();
+      final all = DatabaseService.instance
+          .getStudios()
+          .where((s) => s.visible)
+          .toList();
       final studios = _matching(all);
       return AppPage(
         maxWidth: AppBreakpoints.wideContentWidth,

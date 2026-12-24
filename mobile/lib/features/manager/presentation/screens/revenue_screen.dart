@@ -47,15 +47,19 @@ class _RevenueScreenState extends State<RevenueScreen> {
     );
   }
 
-  Future<void> _requestPayout(int amount) async {
+  Future<void> _requestPayout(String studioId, int amount) async {
     final confirmed = await confirmSheet(
       context,
       title: 'Request Payout?',
-      message: '${Format.taka(amount)} from this month will be requested.',
+      message: '${Format.taka(amount)} will be sent to your payout account.',
       confirmLabel: 'Request',
     );
-    // TODO(MongoDB): create the payout request
-    if (confirmed && mounted) showMessage(context, 'Payout requested');
+    if (!confirmed || !mounted) return;
+    await runAction(
+      context,
+      () => DatabaseService.instance.requestPayout(studioId),
+      done: 'Payout requested',
+    );
   }
 
   @override
@@ -68,7 +72,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
       final studioId = db.studioForOwner(user).id;
       final summary = db.revenue(studioId, _period);
       final transactions = db.transactions(studioId);
-      final available = db.revenue(studioId, RevenuePeriod.month).completed;
+      final available = db.payoutAvailable(studioId);
 
       return AppPage(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -121,7 +125,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
               height: 42,
               onPressed: available == 0
                   ? null
-                  : () => _requestPayout(available),
+                  : () => _requestPayout(studioId, available),
             ),
           ],
         ),

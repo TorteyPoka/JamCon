@@ -76,6 +76,18 @@ end $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- For people who register a studio with their Google account, which cannot
+-- carry the role along.
+create function public.become_manager() returns void
+  language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null
+     or exists (select 1 from public.bookings b where b.artist_id = auth.uid()) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+  update public.profiles set role = 'manager' where id = auth.uid();
+end $$;
+
 -- ---- Notifications ----
 
 create function public.notify_user(
@@ -150,6 +162,16 @@ language sql stable security definer set search_path = '' as $$
   where s.id = studio
     and ((s.approval = 'approved' and s.online) or s.owner_id = auth.uid())
   order by x.slot
+$$;
+
+-- The open shifts of a studio over up to 31 days.
+create function public.open_shifts(studio uuid, from_day date, days integer)
+returns table (day date, slot public.shift_slot)
+language sql stable security definer set search_path = '' as $$
+  select d.day, s.slot
+  from (select from_day + n as day from generate_series(0, least(days, 31) - 1) n) d
+  cross join lateral public.day_shifts(studio, d.day) s
+  where s.open
 $$;
 
 create function public.save_shifts(
@@ -413,6 +435,9 @@ begin
   if b.status <> 'confirmed'
      or not exists (select 1 from public.verify_code(input) v where v.id = b.id) then
     raise exception 'wrong_code';
+  end if;
+  if b.day <> (now() at time zone 'Asia/Dhaka')::date then
+    raise exception 'not_today';
   end if;
   update public.bookings set status = 'in_progress' where id = b.id;
 end $$;

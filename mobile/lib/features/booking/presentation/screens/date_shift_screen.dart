@@ -9,7 +9,9 @@ import '../../../../core/utils/app_clock.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/studio.dart';
 import '../../../../models/studio_shift.dart';
+import '../../../../services/backend/backend.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/app_sheet.dart';
@@ -39,6 +41,22 @@ class _DateShiftScreenState extends State<DateShiftScreen> {
   @override
   void initState() {
     super.initState();
+    _pickFirst();
+    _load(AppClock.today, then: _pickFirst);
+  }
+
+  /// Asks again each time, because other artists book too.
+  Future<void> _load(DateTime from, {VoidCallback? then}) async {
+    try {
+      await _db.loadShifts(widget.studio.id, from);
+      if (mounted) setState(() => then?.call());
+    } catch (e) {
+      debugPrint('Loading shifts failed: $e');
+      if (mounted) showMessage(context, describeError(e));
+    }
+  }
+
+  void _pickFirst() {
     // Start on the first day that still has a shift to offer.
     final today = AppClock.today;
     _day = [
@@ -57,10 +75,17 @@ class _DateShiftScreenState extends State<DateShiftScreen> {
   StudioShift? _firstOpen(DateTime day) =>
       StudioShift.values.where((s) => _isOpen(day, s)).firstOrNull;
 
-  void _selectDay(DateTime day) => setState(() {
-    _day = day;
-    if (_shift == null || !_isOpen(day, _shift!)) _shift = _firstOpen(day);
-  });
+  void _selectDay(DateTime day) {
+    void pick() {
+      if (_shift == null || !_isOpen(_day, _shift!)) _shift = _firstOpen(_day);
+    }
+
+    setState(() {
+      _day = day;
+      pick();
+    });
+    if (!_db.shiftsLoaded(widget.studio.id, day)) _load(day, then: pick);
+  }
 
   void _showBreakdown() {
     final quote = BookingQuote(
@@ -138,21 +163,27 @@ class _DateShiftScreenState extends State<DateShiftScreen> {
               children: [
                 Text('Select Shift Slot', style: AppTypography.sora(14)),
                 const SizedBox(height: 12),
-                for (final (i, shift) in StudioShift.values.indexed)
-                  Padding(
-                    padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
-                    child: ShiftCard(
-                      shift: shift,
-                      state: !_isOpen(_day, shift)
-                          ? ShiftCardState.unavailable
-                          : shift == _shift
-                          ? ShiftCardState.selected
-                          : ShiftCardState.available,
-                      onTap: _isOpen(_day, shift)
-                          ? () => setState(() => _shift = shift)
-                          : null,
+                if (!_db.shiftsLoaded(widget.studio.id, _day))
+                  const Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else
+                  for (final (i, shift) in StudioShift.values.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                      child: ShiftCard(
+                        shift: shift,
+                        state: !_isOpen(_day, shift)
+                            ? ShiftCardState.unavailable
+                            : shift == _shift
+                            ? ShiftCardState.selected
+                            : ShiftCardState.available,
+                        onTap: _isOpen(_day, shift)
+                            ? () => setState(() => _shift = shift)
+                            : null,
+                      ),
                     ),
-                  ),
               ],
             ),
           ),

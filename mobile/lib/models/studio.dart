@@ -31,19 +31,24 @@ class Studio {
   String room;
   int reviewCount;
   bool online;
+
+  /// Whether JamCon has checked the studio. Artists do not see it before.
+  final bool approved;
   final List<StudioReview> reviews;
 
   /// Facility name to whether the studio currently offers it.
   final Map<String, bool> facilities;
 
-  /// Asset paths: the wide card, the grid card, the booking card and the
+  bool get visible => online && approved;
+
+  /// Asset paths or web addresses: the wide card, the grid card, the booking card and the
   /// details page.
   final String image;
   final String gridImage;
   final String thumbnail;
   final List<String> heroImages;
 
-  /// Asset paths of the gallery, and photos the manager added.
+  /// The gallery, and photos the manager added.
   final List<String> photos;
   final List<Uint8List> addedPhotos = [];
 
@@ -62,6 +67,7 @@ class Studio {
     this.room = 'Room A',
     this.reviewCount = 0,
     this.online = true,
+    this.approved = true,
     this.reviews = const [],
     Map<String, bool>? facilities,
     this.image = 'assets/images/studio_audio_temple.jpg',

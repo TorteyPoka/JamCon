@@ -117,7 +117,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             _PopularStudios(
-              studios: db.getStudios().where((s) => s.online).toList(),
+              studios: db.getStudios().where((s) => s.visible).toList(),
               onOpen: (studio) => _openStudio(context, studio),
             ),
             if (recent != null) ...[

@@ -16,6 +16,9 @@ create policy "remove own files" on storage.objects for delete to authenticated
   using (bucket_id in ('avatars', 'studio-photos')
          and (storage.foldername(name))[1] = (select auth.uid())::text);
 
+-- An open app hears about its new notifications right away.
+alter publication supabase_realtime add table public.notifications;
+
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
 

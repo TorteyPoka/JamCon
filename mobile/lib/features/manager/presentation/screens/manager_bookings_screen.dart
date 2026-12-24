@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_paths.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
@@ -22,10 +21,10 @@ import '../../../../widgets/surface_card.dart';
 import '../../../../widgets/tile_grid.dart';
 import '../../../../widgets/user_avatar.dart';
 
-enum ManagerBookingsTab { requests, active, past }
+enum ManagerBookingsTab { active, past }
 
-/// Requests, active jams and history. The titles differ between the tabs as
-/// they do in the design.
+/// Active jams and history. The design's requests are gone because a paid
+/// booking is confirmed right away.
 class ManagerBookingsScreen extends StatefulWidget {
   const ManagerBookingsScreen({super.key, required this.tab});
 
@@ -51,35 +50,6 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
     if (picked != null && mounted) setState(() => _room = picked.$1);
   }
 
-  Future<void> _accept(Booking booking) async {
-    final confirmed = await showAppSheet<bool>(
-      context,
-      title: 'Accept Booking?',
-      subtitle: 'Accepting will reserve the shift and notify the artist.',
-      builder: (_) => _AcceptDetails(booking: booking),
-    );
-    if (!(confirmed ?? false) || !mounted) return;
-    final db = DatabaseService.instance;
-    if (db.isSlotBooked(booking.studioId, booking.date, booking.shift)) {
-      return showMessage(context, 'Another booking already holds this shift.');
-    }
-    db.answerRequest(booking, accept: true);
-    showMessage(context, '${booking.artistName} is confirmed');
-  }
-
-  Future<void> _reject(Booking booking) async {
-    final confirmed = await confirmSheet(
-      context,
-      title: 'Reject Request?',
-      message: '${booking.artistName} gets the advance back.',
-      confirmLabel: 'Reject',
-      danger: true,
-    );
-    if (!confirmed || !mounted) return;
-    DatabaseService.instance.answerRequest(booking, accept: false);
-    showMessage(context, 'Request rejected');
-  }
-
   Future<void> _openActive(Booking booking) async {
     if (booking.status != BookingStatus.inProgress) {
       context.push(AppPaths.verify(booking.reference));
@@ -93,11 +63,11 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
       confirmLabel: 'End Session',
     );
     if (!ended || !mounted) return;
-    DatabaseService.instance.updateBookingStatus(
-      booking,
-      BookingStatus.completed,
+    await runAction(
+      context,
+      () => DatabaseService.instance.completeSession(booking),
+      done: 'Session completed',
     );
-    showMessage(context, 'Session completed');
   }
 
   @override
@@ -108,7 +78,6 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
       if (user == null) return const SizedBox.shrink();
       final db = DatabaseService.instance;
       final all = db.bookingsForStudio(db.studioForOwner(user).id);
-      final requests = widget.tab == ManagerBookingsTab.requests;
       final bookings =
           all
               .where((b) => _belongs(b) && (_room == null || b.room == _room))
@@ -121,36 +90,27 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
 
       return AppPage(
         maxWidth: AppBreakpoints.wideContentWidth,
-        padding: requests
-            ? const EdgeInsets.all(16)
-            : const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         header: Column(
           children: [
-            if (requests)
-              const ScreenHeader('My Bookings')
-            else
-              ScreenHeader(
-                'Studio Bookings',
-                fontSize: 20,
-                trailing: CircleIconButton(
-                  tooltip: 'Filter by room',
-                  size: 32,
-                  icon: AppIcon(
-                    'sliders_horizontal',
-                    size: 16,
-                    color: _room == null ? Colors.white : AppColors.primary,
-                  ),
-                  onPressed: () => _filter(all),
+            ScreenHeader(
+              'Studio Bookings',
+              fontSize: 20,
+              trailing: CircleIconButton(
+                tooltip: 'Filter by room',
+                size: 32,
+                icon: AppIcon(
+                  'sliders_horizontal',
+                  size: 16,
+                  color: _room == null ? Colors.white : AppColors.primary,
                 ),
+                onPressed: () => _filter(all),
               ),
+            ),
             Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, requests ? 8 : 12),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: SegmentedTabs(
-                labels: [
-                  'Requests',
-                  'Active Jams',
-                  requests ? 'Past' : 'History',
-                ],
+                labels: const ['Active Jams', 'History'],
                 selected: widget.tab.index,
                 onChanged: (i) {
                   _room = null;
@@ -167,22 +127,15 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
             ? _Empty(tab: widget.tab, filtered: _room != null)
             : TileGrid(
                 minTileWidth: 340,
-                spacing: requests ? 14 : 12,
+                spacing: 12,
                 children: [
                   for (final booking in bookings)
-                    if (requests)
-                      _RequestCard(
-                        booking: booking,
-                        onAccept: () => _accept(booking),
-                        onReject: () => _reject(booking),
-                      )
-                    else
-                      _JamCard(
-                        booking: booking,
-                        onTap: booking.status.isActive
-                            ? () => _openActive(booking)
-                            : null,
-                      ),
+                    _JamCard(
+                      booking: booking,
+                      onTap: booking.status.isActive
+                          ? () => _openActive(booking)
+                          : null,
+                    ),
                 ],
               ),
       );
@@ -201,7 +154,6 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
   }
 
   bool _belongs(Booking booking) => switch (widget.tab) {
-    ManagerBookingsTab.requests => booking.status == BookingStatus.pending,
     // Yesterday's finished sessions stay here for a last look.
     ManagerBookingsTab.active =>
       booking.status.isActive ||
@@ -210,173 +162,6 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
     ManagerBookingsTab.past =>
       booking.status == BookingStatus.completed || booking.status.isReleased,
   };
-}
-
-class _RequestCard extends StatelessWidget {
-  const _RequestCard({
-    required this.booking,
-    required this.onAccept,
-    required this.onReject,
-  });
-
-  final Booking booking;
-  final VoidCallback onAccept;
-  final VoidCallback onReject;
-
-  @override
-  Widget build(BuildContext context) => SurfaceCard(
-    child: Column(
-      spacing: 14,
-      children: [
-        Row(
-          children: [
-            UserAvatar(size: 44, photo: UserAvatar.asset(booking.artistPhoto)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(booking.artistName, style: AppTypography.sora(15)),
-                  Text(
-                    booking.room,
-                    style: AppTypography.geist(
-                      12,
-                      color: AppColors.textSecondaryDark,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            StatusBadge('PENDING', color: StatusBadge.colorOf(booking.status)),
-          ],
-        ),
-        const CardLine(),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '${Format.shortDate(booking.day)} · ${booking.slot.shortRange}',
-                style: AppTypography.geist(13),
-              ),
-            ),
-            Text(
-              'Requested ${Format.ago(booking.createdAt)}',
-              style: AppTypography.geist(
-                11,
-                color: AppColors.textSecondaryDark,
-              ),
-            ),
-          ],
-        ),
-        Row(
-          spacing: 10,
-          children: [
-            Expanded(
-              child: AppButton(
-                'Reject',
-                height: 36,
-                fontSize: 13,
-                style: AppButtonStyle.danger,
-                onPressed: onReject,
-              ),
-            ),
-            Expanded(
-              child: AppButton(
-                'Accept',
-                height: 36,
-                fontSize: 13,
-                onPressed: onAccept,
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
-class _AcceptDetails extends StatelessWidget {
-  const _AcceptDetails({required this.booking});
-
-  final Booking booking;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    spacing: 20,
-    children: [
-      SurfaceCard(
-        color: AppColors.backgroundDark,
-        border: null,
-        radius: AppRadius.sm,
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                ClipOval(
-                  child: booking.artistPhoto == null
-                      ? const ColoredBox(
-                          color: Colors.white,
-                          child: SizedBox(width: 28, height: 20),
-                        )
-                      : Image.asset(
-                          booking.artistPhoto!,
-                          width: 28,
-                          height: 20,
-                          fit: BoxFit.cover,
-                        ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    booking.artistName,
-                    style: AppTypography.sora(14),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '${booking.room} · ${booking.studioName}',
-              style: AppTypography.geist(
-                12,
-                color: AppColors.textSecondaryDark,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${Format.shortDate(booking.day)} · ${booking.slot.shortRange}',
-              style: AppTypography.geist(12, weight: FontWeight.w600),
-            ),
-          ],
-        ),
-      ),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          const AppIcon('info', size: 16, color: AppColors.primary),
-          Expanded(
-            child: Text(
-              'An authorization pin will be auto-generated and sent to '
-              '${booking.artistName.split(' ').first} for room entry check-in.',
-              style: AppTypography.geist(
-                11,
-                height: 1.4,
-                color: AppColors.textSecondaryDark,
-              ),
-            ),
-          ),
-        ],
-      ),
-      SheetActions(
-        confirmLabel: 'Confirm',
-        onConfirm: () => Navigator.pop(context, true),
-      ),
-    ],
-  );
 }
 
 class _JamCard extends StatelessWidget {
@@ -479,7 +264,6 @@ class _Empty extends StatelessWidget {
         filtered
             ? 'No bookings for this room.'
             : switch (tab) {
-                ManagerBookingsTab.requests => 'No requests waiting.',
                 ManagerBookingsTab.active => 'No active jams.',
                 ManagerBookingsTab.past => 'No past bookings yet.',
               },

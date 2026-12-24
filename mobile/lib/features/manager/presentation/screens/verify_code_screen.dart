@@ -9,6 +9,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../models/booking.dart';
 import '../../../../models/studio_shift.dart';
 import '../../../../services/auth_service.dart';
+import '../../../../services/backend/backend.dart';
 import '../../../../services/database_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
@@ -33,7 +34,8 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
   late final _code = TextEditingController(text: widget.initialCode);
   final _focus = FocusNode();
   Booking? _match;
-  bool _failed = false;
+  String? _problem;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -42,25 +44,55 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
     super.dispose();
   }
 
-  void _verify() {
+  Future<void> _verify() async {
     final user = AuthService.instance.currentUser;
-    if (user == null) return;
+    if (user == null || _busy) return;
     _focus.unfocus();
     final db = DatabaseService.instance;
-    final match = db.findByCode(db.studioForOwner(user).id, _code.text);
+    Booking? match;
+    String? problem;
+    setState(() => _busy = true);
+    try {
+      match = await db.findByCode(db.studioForOwner(user).id, _code.text);
+      if (match == null) problem = 'No confirmed booking has this code.';
+    } catch (e) {
+      debugPrint('Verifying failed: $e');
+      problem = describeError(e);
+    }
+    if (!mounted) return;
     setState(() {
+      _busy = false;
       _match = match;
-      _failed = match == null;
+      _problem = problem;
     });
   }
 
-  void _startSession(Booking booking) {
-    DatabaseService.instance.updateBookingStatus(
-      booking,
-      BookingStatus.inProgress,
+  Future<void> _startSession(Booking booking) async {
+    setState(() => _busy = true);
+    final started = await runAction(
+      context,
+      () => DatabaseService.instance.startSession(booking, _code.text),
+      done: "${booking.artistName}'s session has started",
     );
-    showMessage(context, "${booking.artistName}'s session has started");
-    context.go(AppPaths.activeJams);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (started) context.go(AppPaths.activeJams);
+  }
+
+  Future<void> _markPaid(Booking booking) async {
+    setState(() => _busy = true);
+    await runAction(
+      context,
+      () => DatabaseService.instance.markDeskPaid(booking),
+      done: '${Format.taka(booking.dueAmount)} marked as paid',
+    );
+    if (!mounted) return;
+    // The refreshed list holds a new copy of the booking.
+    final fresh = DatabaseService.instance.bookingById(booking.id);
+    setState(() {
+      _busy = false;
+      _match = fresh ?? booking;
+    });
   }
 
   @override
@@ -86,10 +118,10 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _verify(),
                 onChanged: (_) {
-                  if (_match != null || _failed) {
+                  if (_match != null || _problem != null) {
                     setState(() {
                       _match = null;
-                      _failed = false;
+                      _problem = null;
                     });
                   }
                 },
@@ -98,22 +130,34 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                   weight: FontWeight.w600,
                 ).copyWith(letterSpacing: 3),
               ),
-              if (_failed)
+              if (_problem != null)
                 Text(
-                  'No confirmed booking has this code.',
+                  _problem!,
                   style: AppTypography.geist(12, color: AppColors.danger),
                 ),
             ],
           ),
-          AppButton('Verify Code', height: 42, onPressed: _verify),
+          AppButton(
+            'Verify Code',
+            height: 42,
+            loading: _busy && match == null,
+            onPressed: _verify,
+          ),
           if (match != null) ...[
             _MatchCard(booking: match),
+            if (!match.deskPaid)
+              AppButton(
+                'Mark ${Format.taka(match.dueAmount)} as Paid',
+                height: 42,
+                style: AppButtonStyle.surface,
+                onPressed: _busy ? null : () => _markPaid(match),
+              ),
             if (match.status == BookingStatus.confirmed)
               AppButton(
                 'Start Session (Check-In)',
                 height: 42,
                 style: AppButtonStyle.accent,
-                onPressed: () => _startSession(match),
+                onPressed: _busy ? null : () => _startSession(match),
               )
             else
               Text(
@@ -220,10 +264,17 @@ class _MatchCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Payment Status: Advance paid', style: muted),
+                child: Text(
+                  booking.deskPaid
+                      ? 'Payment Status: Paid in full'
+                      : 'Payment Status: Advance paid',
+                  style: muted,
+                ),
               ),
               Text(
-                Format.taka(booking.advanceAmount),
+                Format.taka(
+                  booking.deskPaid ? booking.total : booking.advanceAmount,
+                ),
                 style: AppTypography.sora(13, color: AppColors.success),
               ),
             ],
