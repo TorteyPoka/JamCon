@@ -1,17 +1,30 @@
-# jamcon
+# JamCon
 
-A new Flutter project.
+The Flutter app for musicians and studio managers, built from the
+[JamCon Figma file](https://www.figma.com/design/Vz6nkUhsIc8Tg3CODHGasl/JamCon).
 
-## Getting Started
+    flutter pub get
+    flutter run
 
-This project is a starting point for a Flutter application.
+Accounts, bookings and payments are sample data in memory until the backend is
+connected (search for `TODO(`). Any password works:
 
-A few resources to get you started if this is your first Flutter project:
+- Artist: `alex.music@gmail.com`
+- Manager: `habib@audiotemple.com`
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Structure
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- `lib/app`: theme tokens, router and paths
+- `lib/features`: one folder per area, with its screens and widgets
+- `lib/widgets`: components shared by several features
+- `lib/models`, `lib/services`: data and its placeholders
+
+`lib/screens`, `lib/core/theme` and `lib/core/routes` are the earlier prototype.
+The app no longer opens them.
+
+## Tests
+
+    flutter test
+
+`SCREENSHOT_DIR=/tmp/shots flutter test test/screens_test.dart` also saves every
+screen at four window sizes.

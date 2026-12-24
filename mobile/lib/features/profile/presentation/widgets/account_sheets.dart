@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+
+import "../../../../widgets/fields_form.dart";
+
+import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_typography.dart';
+import '../../../../core/utils/photo_picker.dart';
+import '../../../../models/app_user.dart';
+import '../../../../services/auth_service.dart';
+import '../../../../services/preferences_service.dart';
+import '../../../../widgets/app_icon.dart';
+import '../../../../widgets/app_messages.dart';
+import '../../../../widgets/app_sheet.dart';
+import '../../../../widgets/app_toggle.dart';
+import '../../../../widgets/user_avatar.dart';
+
+/// The sheets behind the profile menus of artists and managers.
+
+Future<void> showEditProfileSheet(BuildContext context) async {
+  final user = AuthService.instance.currentUser;
+  if (user == null) return;
+  final saved = await showAppSheet<bool>(
+    context,
+    title: 'Edit Profile',
+    builder: (_) => FieldsForm(
+      fields: [
+        ('FULL NAME', user.name, TextInputType.name),
+        ('EMAIL ADDRESS', user.email, TextInputType.emailAddress),
+        ('PHONE', user.phone, TextInputType.phone),
+      ],
+      validate: (values) => values[0].isEmpty
+          ? 'Enter your name.'
+          : !values[1].contains('@')
+          ? 'Enter a valid email address.'
+          : null,
+      onSave: (values) => AuthService.instance.updateProfile(
+        name: values[0],
+        email: values[1],
+        phone: values[2],
+      ),
+    ),
+  );
+  if ((saved ?? false) && context.mounted) {
+    showMessage(context, 'Profile updated');
+  }
+}
+
+Future<void> changeProfilePhoto(BuildContext context) async {
+  final photo = await pickPhoto();
+  if (photo != null) AuthService.instance.updateProfile(photo: photo);
+}
+
+Future<void> showPaymentMethodsSheet(BuildContext context) async {
+  final prefs = PreferencesService.instance;
+  final picked = await pickOptionSheet<String>(
+    context,
+    title: 'Payment Methods',
+    selected: prefs.paymentMethod,
+    options: const [
+      ('bKash', 'bKash'),
+      ('Rocket', 'Rocket'),
+      ('Card', 'Credit or Debit Card'),
+      ('Net Banking', 'Net Banking'),
+    ],
+  );
+  if (picked == null || !context.mounted) return;
+  prefs.paymentMethod = picked;
+  showMessage(context, '$picked is now preselected at checkout');
+}
+
+Future<void> showPayoutAccountSheet(BuildContext context) async {
+  final prefs = PreferencesService.instance;
+  final saved = await showAppSheet<bool>(
+    context,
+    title: 'Bank/Payment Details',
+    subtitle: 'Where your payouts are sent.',
+    builder: (_) => FieldsForm(
+      fields: [
+        ('ACCOUNT HOLDER', prefs.payoutName, TextInputType.name),
+        ('ACCOUNT NUMBER', prefs.payoutNumber, TextInputType.number),
+      ],
+      validate: (values) =>
+          values.any((v) => v.isEmpty) ? 'Fill in both fields.' : null,
+      onSave: (values) =>
+          prefs.savePayoutAccount(name: values[0], number: values[1]),
+    ),
+  );
+  if ((saved ?? false) && context.mounted) {
+    showMessage(context, 'Payment details saved');
+  }
+}
+
+Future<void> showNotificationsSheet(
+  BuildContext context, {
+  required String title,
+  required List<String> topics,
+}) => showAppSheet<void>(
+  context,
+  title: title,
+  builder: (_) => ListenableBuilder(
+    listenable: PreferencesService.instance,
+    builder: (context, _) => Column(
+      spacing: 16,
+      children: [
+        for (final topic in topics)
+          Row(
+            children: [
+              Expanded(child: Text(topic, style: AppTypography.geist(14))),
+              AppToggle(
+                label: topic,
+                value: PreferencesService.instance.notifies(topic),
+                onChanged: (value) =>
+                    PreferencesService.instance.setNotifies(topic, value),
+              ),
+            ],
+          ),
+      ],
+    ),
+  ),
+);
+
+Future<void> showHelpSheet(
+  BuildContext context,
+  List<(String question, String answer)> entries,
+) => showAppSheet<void>(
+  context,
+  title: 'Help & Support',
+  builder: (_) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 16,
+    children: [
+      for (final (question, answer) in entries)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text(question, style: AppTypography.sora(13)),
+            Text(
+              answer,
+              style: AppTypography.geist(
+                12,
+                height: 1.5,
+                color: AppColors.textSecondaryDark,
+              ),
+            ),
+          ],
+        ),
+    ],
+  ),
+);
+
+Future<void> confirmLogOut(BuildContext context) async {
+  final confirmed = await confirmSheet(
+    context,
+    title: 'Log Out?',
+    message: 'You need to sign in again to see your bookings.',
+    confirmLabel: 'Log Out',
+    danger: true,
+  );
+  // The router returns to the login screen.
+  if (confirmed) await AuthService.instance.signOut();
+}
+
+/// A profile photo with an edit badge in its corner.
+class EditableAvatar extends StatelessWidget {
+  const EditableAvatar({
+    super.key,
+    required this.user,
+    required this.boxSize,
+    required this.badgeSize,
+    required this.badgeIcon,
+    this.badgeOutlined = true,
+  });
+
+  final AppUser user;
+  final double boxSize;
+  final double badgeSize;
+  final String badgeIcon;
+  final bool badgeOutlined;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Change photo',
+    child: GestureDetector(
+      onTap: () => changeProfilePhoto(context),
+      child: SizedBox.square(
+        dimension: boxSize,
+        child: Stack(
+          children: [
+            Center(child: UserAvatar.of(user, size: 80)),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: badgeSize,
+                height: badgeSize,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                  border: badgeOutlined
+                      ? Border.all(color: AppColors.backgroundDark, width: 2)
+                      : null,
+                ),
+                child: Center(child: AppIcon(badgeIcon, size: 12)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
