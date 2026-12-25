@@ -3,25 +3,51 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_paths.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/utils/app_clock.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/booking.dart';
 import '../../../../models/studio.dart';
+import '../../../../models/studio_shift.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
+import '../../../../widgets/route_button.dart';
 import '../../../../widgets/status_badge.dart';
 import '../../../../widgets/surface_card.dart';
 import '../../../../widgets/user_avatar.dart';
+import '../../../community/presentation/widgets/feedback_sheets.dart';
+import '../../../community/presentation/widgets/stars.dart';
 import '../../../studios/presentation/widgets/studio_cards.dart';
 import '../widgets/notebook_background.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _loadToday();
+  }
+
+  Future<void> _loadToday() => DatabaseService.instance
+      .loadOpenStudios(AppClock.today)
+      .catchError((Object e) => debugPrint('Loading shifts failed: $e'));
+
+  Future<void> _refresh() async {
+    await AuthService.instance.refresh();
+    await _loadToday();
+  }
 
   static void _openStudio(BuildContext context, Studio studio) {
     DatabaseService.instance.markViewed(studio.id);
@@ -57,10 +83,14 @@ class HomeScreen extends StatelessWidget {
       final db = DatabaseService.instance;
       final next = db.nextBooking(user.id);
       final recent = db.lastViewed;
+      final toRate = db.sessionToRate(user.id);
+      final popular = db.popularStudios;
+      final saved = db.bookmarkedStudios;
 
       return AppPage(
         maxWidth: AppBreakpoints.wideContentWidth,
         padding: const EdgeInsets.only(bottom: 16),
+        onRefresh: _refresh,
         header: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
@@ -106,8 +136,16 @@ class HomeScreen extends StatelessWidget {
                 title: 'Upcoming Booking',
                 child: _UpcomingCard(
                   booking: next,
+                  studio: db.studioById(next.studioId),
                   onTap: () => context.push(AppPaths.booking(next.id)),
                 ),
+              ),
+              const SizedBox(height: 21),
+            ],
+            if (toRate != null) ...[
+              _Section(
+                title: 'How Was Your Last Jam?',
+                child: _RateCard(booking: toRate),
               ),
               const SizedBox(height: 21),
             ],
@@ -116,10 +154,27 @@ class HomeScreen extends StatelessWidget {
               child: _JamNotesPill(onTap: () => context.go(AppPaths.jamNotes)),
             ),
             const SizedBox(height: 20),
+            _OpenToday(studios: popular),
             _PopularStudios(
-              studios: db.getStudios().where((s) => s.online).toList(),
+              studios: popular.take(10).toList(),
               onOpen: (studio) => _openStudio(context, studio),
             ),
+            if (saved.isNotEmpty) ...[
+              const SizedBox(height: 25),
+              _Section(
+                title: 'Saved Studios',
+                child: Column(
+                  spacing: 8,
+                  children: [
+                    for (final studio in saved)
+                      StudioRow(
+                        studio: studio,
+                        onTap: () => _openStudio(context, studio),
+                      ),
+                  ],
+                ),
+              ),
+            ],
             if (recent != null) ...[
               const SizedBox(height: 25),
               _Section(
@@ -158,10 +213,26 @@ class _Section extends StatelessWidget {
 }
 
 class _UpcomingCard extends StatelessWidget {
-  const _UpcomingCard({required this.booking, required this.onTap});
+  const _UpcomingCard({
+    required this.booking,
+    required this.studio,
+    required this.onTap,
+  });
 
   final Booking booking;
+  final Studio? studio;
   final VoidCallback onTap;
+
+  /// `Starts in 3 h`
+  String? get _countdown {
+    final left = booking.start.difference(AppClock.now());
+    if (left.isNegative) return null;
+    return left.inHours >= 48
+        ? 'Starts in ${left.inDays} days'
+        : left.inHours > 0
+        ? 'Starts in ${left.inHours} h'
+        : 'Starts in ${left.inMinutes} min';
+  }
 
   @override
   Widget build(BuildContext context) => SurfaceCard(
@@ -207,6 +278,38 @@ class _UpcomingCard extends StatelessWidget {
             ],
           ),
         ),
+        if (_countdown case final countdown?)
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+              countdown,
+              style: AppTypography.sora(13, color: AppColors.secondary),
+            ),
+          ),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: AppButton(
+                'Ticket',
+                height: 44,
+                fontSize: 13,
+                style: AppButtonStyle.surface,
+                onPressed: () => context.push(AppPaths.ticket(booking.id)),
+              ),
+            ),
+            Expanded(
+              child: AppButton(
+                'Notes',
+                height: 44,
+                fontSize: 13,
+                style: AppButtonStyle.surface,
+                onPressed: () => context.push(AppPaths.note(booking.noteKey)),
+              ),
+            ),
+          ],
+        ),
+        if (studio case final studio?) BestRouteButton(studio: studio),
       ],
     ),
   );
@@ -219,6 +322,122 @@ class _UpcomingCard extends StatelessWidget {
       Text(text, style: AppTypography.geist(13)),
     ],
   );
+}
+
+/// Asks for a rating with one tap.
+class _RateCard extends StatelessWidget {
+  const _RateCard({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) => SurfaceCard(
+    child: Column(
+      spacing: 8,
+      children: [
+        Text(
+          'Rate ${booking.studioName}, ${Format.shortDate(booking.day)}',
+          textAlign: TextAlign.center,
+          style: AppTypography.geist(13),
+        ),
+        StarPicker(
+          rating: 0,
+          onChanged: (stars) => showRatingSheet(context, booking, stars: stars),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Studios with a free shift later today. Tapping a shift starts its booking.
+class _OpenToday extends StatelessWidget {
+  const _OpenToday({required this.studios});
+
+  final List<Studio> studios;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = AppClock.today;
+    final open = [
+      for (final studio in studios)
+        if ([
+              for (final shift in StudioShift.values)
+                if (DatabaseService.instance.isShiftOpen(studio, today, shift))
+                  shift,
+            ]
+            case final shifts when shifts.isNotEmpty)
+          (studio, shifts),
+    ];
+    if (open.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 25),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text('Free Today', style: AppTypography.sora(16)),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                for (final (studio, shifts) in open.take(10))
+                  _card(context, studio, shifts),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context, Studio studio, List<StudioShift> shifts) =>
+      SizedBox(
+        width: 220,
+        child: SurfaceCard(
+          radius: AppRadius.card,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              Text(
+                studio.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.sora(13),
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final shift in shifts)
+                    SurfaceCard(
+                      radius: AppRadius.xs,
+                      color: AppColors.primaryTint,
+                      border: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                      onTap: () =>
+                          context.push(AppPaths.book(studio.id, shift: shift)),
+                      child: Text(
+                        shift.shortRange,
+                        style: AppTypography.geist(11),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 class _JamNotesPill extends StatelessWidget {

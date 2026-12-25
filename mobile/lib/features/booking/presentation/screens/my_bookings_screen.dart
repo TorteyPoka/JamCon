@@ -11,6 +11,7 @@ import '../../../../models/booking.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/responsive.dart';
@@ -105,12 +106,7 @@ class _BookingCard extends StatelessWidget {
                 if (studio != null) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.sm),
-                    child: Image.asset(
-                      studio.thumbnail,
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                    ),
+                    child: AppImage(studio.thumbnail, width: 48, height: 48),
                   ),
                   const SizedBox(width: 12),
                 ],

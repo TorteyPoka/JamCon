@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/theme/app_typography.dart';
+import '../services/backend/backend.dart';
 import 'app_button.dart';
 import 'app_sheet.dart';
 import 'menu_rows.dart';
@@ -17,6 +18,24 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) =>
           duration: const Duration(seconds: 3),
         ),
       );
+
+/// Runs [action] and shows [done], or what went wrong. Returns whether it
+/// worked.
+Future<bool> runAction(
+  BuildContext context,
+  Future<void> Function() action, {
+  String? done,
+}) async {
+  try {
+    await action();
+    if (done != null && context.mounted) showMessage(context, done);
+    return true;
+  } catch (e) {
+    debugPrint('Action failed: $e');
+    if (context.mounted) showMessage(context, describeError(e));
+    return false;
+  }
+}
 
 Future<void> copyText(BuildContext context, String text, String message) async {
   await Clipboard.setData(ClipboardData(text: text));

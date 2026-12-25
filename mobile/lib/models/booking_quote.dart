@@ -16,6 +16,6 @@ class BookingQuote {
 
   int get sessionFee => studio.ratePerShift;
   int get total => sessionFee + AppConstants.platformFee;
-  int get advance => (total * AppConstants.advancePercent).round();
+  int get advance => AppConstants.advanceOf(total);
   int get dueAtStudio => total - advance;
 }

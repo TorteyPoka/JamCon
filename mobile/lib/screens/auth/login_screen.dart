@@ -45,14 +45,15 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     }
     setState(() => _loading = true);
     final auth = AuthService.instance;
-    final user = _isSignUp
-        ? await auth.signUp(
+    await (_isSignUp
+        ? auth.signUp(
             name: _name.text.trim(),
             email: _email.text.trim(),
             password: _password.text,
             role: _role)
-        : await auth.signIn(
-            email: _email.text.trim(), password: _password.text, role: _role);
+        : auth.signIn(
+            email: _email.text.trim(), password: _password.text));
+    final user = auth.currentUser!;
     if (!mounted) return;
     setState(() => _loading = false);
 

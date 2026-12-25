@@ -8,6 +8,7 @@ import '../../../../core/utils/photo_picker.dart';
 import '../../../../models/app_user.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/preferences_service.dart';
+import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_sheet.dart';
@@ -19,10 +20,11 @@ import '../../../../widgets/user_avatar.dart';
 Future<void> showEditProfileSheet(BuildContext context) async {
   final user = AuthService.instance.currentUser;
   if (user == null) return;
+  var confirming = Future.value(false);
   final saved = await showAppSheet<bool>(
     context,
     title: 'Edit Profile',
-    builder: (_) => FieldsForm(
+    builder: (context) => FieldsForm(
       fields: [
         ('FULL NAME', user.name, TextInputType.name),
         ('EMAIL ADDRESS', user.email, TextInputType.emailAddress),
@@ -33,16 +35,41 @@ Future<void> showEditProfileSheet(BuildContext context) async {
           : !values[1].contains('@')
           ? 'Enter a valid email address.'
           : null,
-      onSave: (values) => AuthService.instance.updateProfile(
+      onSave: (values) => confirming = AuthService.instance.updateProfile(
         name: values[0],
         email: values[1],
         phone: values[2],
       ),
+      footer: AppButton(
+        'Delete Account',
+        height: 44,
+        fontSize: 13,
+        style: AppButtonStyle.dangerText,
+        onPressed: () => Navigator.pop(context, false),
+      ),
     ),
   );
-  if ((saved ?? false) && context.mounted) {
-    showMessage(context, 'Profile updated');
+  if (saved == null || !context.mounted) return;
+  if (!saved) return _deleteAccount(context);
+  showMessage(context, 'Profile updated');
+  if (await confirming && context.mounted) {
+    showMessage(context, 'Confirm the new address from your inbox.');
   }
+}
+
+Future<void> _deleteAccount(BuildContext context) async {
+  final confirmed = await confirmSheet(
+    context,
+    title: 'Delete Account?',
+    message:
+        'Your profile, notes and bookmarks are removed for good. Payment '
+        'records are kept without your name.',
+    cancelLabel: 'Keep Account',
+    confirmLabel: 'Delete Account',
+    danger: true,
+  );
+  if (!confirmed || !context.mounted) return;
+  await runAction(context, AuthService.instance.deleteAccount);
 }
 
 Future<void> changeProfilePhoto(BuildContext context) async {
@@ -50,23 +77,12 @@ Future<void> changeProfilePhoto(BuildContext context) async {
   if (photo != null) AuthService.instance.updateProfile(photo: photo);
 }
 
-Future<void> showPaymentMethodsSheet(BuildContext context) async {
-  final prefs = PreferencesService.instance;
-  final picked = await pickOptionSheet<String>(
-    context,
-    title: 'Payment Methods',
-    selected: prefs.paymentMethod,
-    options: const [
-      ('bKash', 'bKash'),
-      ('Rocket', 'Rocket'),
-      ('Card', 'Credit or Debit Card'),
-      ('Net Banking', 'Net Banking'),
-    ],
-  );
-  if (picked == null || !context.mounted) return;
-  prefs.paymentMethod = picked;
-  showMessage(context, '$picked is now preselected at checkout');
-}
+Future<void> showPaymentMethodsSheet(BuildContext context) => showInfoSheet(
+  context,
+  title: 'Payment Methods',
+  subtitle: 'The advance for a booking is paid with bKash.',
+  lines: const [('credit_card', 'bKash')],
+);
 
 Future<void> showPayoutAccountSheet(BuildContext context) async {
   final prefs = PreferencesService.instance;

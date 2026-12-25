@@ -5,6 +5,7 @@ import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/studio.dart';
+import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/surface_card.dart';
 
@@ -21,7 +22,10 @@ class RatingLabel extends StatelessWidget {
     children: [
       AppIcon('star', size: iconSize, color: AppColors.warning),
       SizedBox(width: iconSize == 10 ? 3 : 4),
-      Text('$rating', style: AppTypography.geist(11, weight: FontWeight.w600)),
+      Text(
+        rating > 0 ? '$rating' : 'New',
+        style: AppTypography.geist(11, weight: FontWeight.w600),
+      ),
     ],
   );
 }
@@ -45,7 +49,7 @@ class StudioCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Image.asset(studio.image, height: 120, fit: BoxFit.cover),
+          AppImage(studio.image, height: 120),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
             child: Column(
@@ -102,7 +106,7 @@ class StudioGridCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Image.asset(studio.gridImage, height: 100, fit: BoxFit.cover),
+        AppImage(studio.gridImage, height: 100),
         Padding(
           padding: const EdgeInsets.all(10),
           child: Column(
@@ -160,12 +164,7 @@ class StudioRow extends StatelessWidget {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.xs),
-          child: Image.asset(
-            studio.image,
-            width: 60,
-            height: 60,
-            fit: BoxFit.cover,
-          ),
+          child: AppImage(studio.image, width: 60, height: 60),
         ),
         Expanded(
           child: Column(

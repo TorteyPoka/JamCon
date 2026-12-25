@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/app_paths.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_typography.dart';
@@ -10,12 +12,14 @@ import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
+import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/app_sheet.dart';
 import '../../../../widgets/app_toggle.dart';
 import '../../../../widgets/location_map.dart';
 import '../../../../widgets/status_badge.dart';
+import '../../../../widgets/studio_map.dart';
 import '../../../../widgets/surface_card.dart';
 import '../../../../widgets/fields_form.dart';
 
@@ -99,8 +103,7 @@ class StudioManagementScreen extends StatelessWidget {
   Future<void> _addPhoto(Studio studio) async {
     final photo = await pickPhoto();
     if (photo == null) return;
-    studio.addedPhotos.add(photo);
-    DatabaseService.instance.updateStudio(studio);
+    await DatabaseService.instance.addStudioPhoto(studio, photo);
   }
 
   @override
@@ -122,6 +125,8 @@ class StudioManagementScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 20,
                 children: [
+                  if (studio.approval == StudioApproval.rejected)
+                    _Rejected(studio: studio),
                   _Heading(
                     studio: studio,
                     onEdit: () => _editProfile(context, studio),
@@ -138,6 +143,7 @@ class StudioManagementScreen extends StatelessWidget {
                     pin: const Offset(15, 29),
                     onTap: () => _editLocation(context, studio),
                   ),
+                  _MapLocation(studio: studio),
                   _PriceAndDescription(
                     studio: studio,
                     onChangePrice: () => _editPrice(context, studio),
@@ -156,6 +162,72 @@ class StudioManagementScreen extends StatelessWidget {
   );
 }
 
+/// Why JamCon turned the studio down, and the way to ask again.
+class _Rejected extends StatelessWidget {
+  const _Rejected({required this.studio});
+
+  final Studio studio;
+
+  @override
+  Widget build(BuildContext context) => SurfaceCard(
+    border: AppColors.danger,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Text(
+          'JamCon did not approve this studio',
+          style: AppTypography.sora(14),
+        ),
+        if (studio.reviewNote.isNotEmpty)
+          Text(studio.reviewNote, style: AppTypography.geist(13, height: 1.4)),
+        AppButton(
+          'Ask Again',
+          height: 42,
+          onPressed: () => runAction(
+            context,
+            () => DatabaseService.instance.resubmitStudio(studio),
+            done: 'Sent. JamCon checks your studio again.',
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The pin that artists see on the map.
+class _MapLocation extends StatelessWidget {
+  const _MapLocation({required this.studio});
+
+  final Studio studio;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: [
+      if (studio.pinned)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: SizedBox(
+            height: 150,
+            child: PinnedMap(
+              studio: studio,
+              onTap: () => context.push(AppPaths.pinLocation),
+            ),
+          ),
+        ),
+      AppButton(
+        studio.pinned ? 'Move the Pin' : 'Set Location on Map',
+        height: 42,
+        style: AppButtonStyle.surface,
+        icon: const AppIcon('map_pin', size: 16, color: AppColors.primary),
+        onPressed: () => context.push(AppPaths.pinLocation),
+      ),
+    ],
+  );
+}
+
 class _Cover extends StatelessWidget {
   const _Cover({required this.studio});
 
@@ -164,9 +236,13 @@ class _Cover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    final color = studio.online
-        ? AppColors.success
-        : AppColors.textSecondaryDark;
+    final (label, color) = studio.approval == StudioApproval.rejected
+        ? ('● NOT APPROVED', AppColors.danger)
+        : !studio.approved
+        ? ('● WAITING FOR APPROVAL', AppColors.secondary)
+        : studio.online
+        ? ('● ONLINE', AppColors.success)
+        : ('● OFFLINE', AppColors.textSecondaryDark);
     return SizedBox(
       height: 160 + top,
       width: double.infinity,
@@ -182,6 +258,12 @@ class _Cover extends StatelessWidget {
               label: 'Visible to artists',
               child: GestureDetector(
                 onTap: () {
+                  if (!studio.approved) {
+                    return showMessage(
+                      context,
+                      'JamCon checks new studios before artists see them.',
+                    );
+                  }
                   studio.online = !studio.online;
                   DatabaseService.instance.updateStudio(studio);
                   showMessage(
@@ -192,7 +274,7 @@ class _Cover extends StatelessWidget {
                   );
                 },
                 child: StatusBadge(
-                  studio.online ? '● ONLINE' : '● OFFLINE',
+                  label,
                   color: color,
                   fill: AppColors.scrim,
                   fontSize: 11,
@@ -285,7 +367,6 @@ class _Photos extends StatelessWidget {
               onPressed: () {
                 Navigator.pop(sheet);
                 remove();
-                DatabaseService.instance.updateStudio(studio);
               },
             ),
         ],
@@ -329,13 +410,21 @@ class _Photos extends StatelessWidget {
               ),
             ),
             for (final path in studio.photos)
-              _tile(context, AssetImage(path), null),
-            for (final bytes in studio.addedPhotos)
               _tile(
                 context,
-                MemoryImage(bytes),
-                () => studio.addedPhotos.remove(bytes),
+                imageFor(path),
+                isWebImage(path)
+                    ? () => DatabaseService.instance.removeStudioPhoto(
+                        studio,
+                        path,
+                      )
+                    : null,
               ),
+            for (final bytes in studio.addedPhotos)
+              _tile(context, MemoryImage(bytes), () {
+                studio.addedPhotos.remove(bytes);
+                DatabaseService.instance.updateStudio(studio);
+              }),
           ],
         ),
       ),

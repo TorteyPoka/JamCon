@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/presentation/screens/admin_complaints_screen.dart';
+import '../../features/admin/presentation/screens/admin_profile_screen.dart';
+import '../../features/admin/presentation/screens/admin_studio_screen.dart';
+import '../../features/admin/presentation/screens/admin_studios_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/booking/presentation/screens/booking_confirmation_screen.dart';
 import '../../features/booking/presentation/screens/booking_details_screen.dart';
@@ -9,12 +13,15 @@ import '../../features/booking/presentation/screens/date_shift_screen.dart';
 import '../../features/booking/presentation/screens/my_bookings_screen.dart';
 import '../../features/booking/presentation/screens/payment_screen.dart';
 import '../../features/booking/presentation/screens/ticket_screen.dart';
+import '../../features/community/presentation/screens/complaints_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/home/presentation/screens/jam_notes_screen.dart';
+import '../../features/home/presentation/screens/note_screen.dart';
 import '../../features/manager/presentation/screens/manage_shifts_screen.dart';
 import '../../features/manager/presentation/screens/manager_bookings_screen.dart';
 import '../../features/manager/presentation/screens/manager_dashboard_screen.dart';
 import '../../features/manager/presentation/screens/manager_profile_screen.dart';
+import '../../features/manager/presentation/screens/pin_location_screen.dart';
 import '../../features/manager/presentation/screens/revenue_screen.dart';
 import '../../features/manager/presentation/screens/studio_management_screen.dart';
 import '../../features/manager/presentation/screens/verify_code_screen.dart';
@@ -26,6 +33,7 @@ import '../../features/studios/presentation/screens/studio_list_screen.dart';
 import '../../models/app_user.dart';
 import '../../models/booking.dart';
 import '../../models/booking_quote.dart';
+import '../../models/studio.dart';
 import '../../models/studio_shift.dart';
 import '../../services/auth_service.dart';
 import '../../services/database_service.dart';
@@ -62,7 +70,13 @@ abstract final class AppRouter {
             _route(
               AppPaths.home,
               (_) => const HomeScreen(),
-              routes: [_route('notes', (_) => const JamNotesScreen())],
+              routes: [
+                _route(
+                  'notes',
+                  (_) => const JamNotesScreen(),
+                  routes: [_route(':key', _note)],
+                ),
+              ],
             ),
             _route(AppPaths.studios, (_) => const StudioListScreen()),
             _route(
@@ -71,7 +85,11 @@ abstract final class AppRouter {
                 showPast: state.uri.queryParameters['tab'] == 'past',
               ),
             ),
-            _route(AppPaths.profile, (_) => const ProfileScreen()),
+            _route(
+              AppPaths.profile,
+              (_) => const ProfileScreen(),
+              routes: [_route('complaints', (_) => const ComplaintsScreen())],
+            ),
           ],
         ),
         _route(
@@ -127,7 +145,7 @@ abstract final class AppRouter {
               (state) => ManagerBookingsScreen(
                 tab: ManagerBookingsTab.values.firstWhere(
                   (tab) => tab.name == state.uri.queryParameters['tab'],
-                  orElse: () => ManagerBookingsTab.requests,
+                  orElse: () => ManagerBookingsTab.active,
                 ),
               ),
               routes: [
@@ -149,14 +167,40 @@ abstract final class AppRouter {
             ),
           ],
         ),
-        _route(AppPaths.shifts, (_) {
-          final user = AuthService.instance.currentUser;
-          return user == null
-              ? const SizedBox.shrink()
-              : ManageShiftsScreen(
-                  studio: DatabaseService.instance.studioForOwner(user),
-                );
-        }),
+        _route(
+          AppPaths.shifts,
+          (_) => _withOwnStudio((studio) => ManageShiftsScreen(studio: studio)),
+        ),
+        _route(
+          AppPaths.pinLocation,
+          (_) => _withOwnStudio((studio) => PinLocationScreen(studio: studio)),
+        ),
+        _tabs(
+          items: const [
+            ('music', 'Studios'),
+            ('info', 'Complaints'),
+            ('user', 'Profile'),
+          ],
+          branches: [
+            _route(AppPaths.adminStudios, (_) => const AdminStudiosScreen()),
+            _route(
+              AppPaths.adminComplaints,
+              (_) => const AdminComplaintsScreen(),
+            ),
+            _route(AppPaths.adminProfile, (_) => const AdminProfileScreen()),
+          ],
+        ),
+        _route(
+          '/admin/studios/:id',
+          (state) => _live(() {
+            final studio = DatabaseService.instance.studioById(
+              state.pathParameters['id']!,
+            );
+            return studio == null
+                ? const _NotFound()
+                : AdminStudioScreen(studio: studio);
+          }),
+        ),
       ],
     );
   }
@@ -169,10 +213,17 @@ abstract final class AppRouter {
     if (user == null) {
       return AppPaths.public.contains(path) ? null : AppPaths.login;
     }
-    final manager = user.role == UserRole.studio;
-    final home = manager ? AppPaths.dashboard : AppPaths.home;
-    if (AppPaths.public.contains(path) || path == AppPaths.manager) return home;
-    return path.startsWith('${AppPaths.manager}/') == manager ? null : home;
+    final (area, home) = switch (user.role) {
+      UserRole.artist => ('', AppPaths.home),
+      UserRole.studio => (AppPaths.manager, AppPaths.dashboard),
+      UserRole.admin => (AppPaths.admin, AppPaths.adminStudios),
+    };
+    if (AppPaths.public.contains(path)) return home;
+    final here = [
+      AppPaths.manager,
+      AppPaths.admin,
+    ].firstWhere((a) => path == a || path.startsWith('$a/'), orElse: () => '');
+    return here != area || path == area ? home : null;
   }
 
   /// Pages are explicit because go_router only recognises the MaterialApp of
@@ -200,8 +251,10 @@ abstract final class AppRouter {
           items: items,
           selected: shell.currentIndex,
           // Tapping the open tab returns to its first screen.
-          onSelected: (i) =>
-              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          onSelected: (i) {
+            shell.goBranch(i, initialLocation: i == shell.currentIndex);
+            AuthService.instance.refreshIfStale();
+          },
         ),
       ),
     ),
@@ -210,7 +263,38 @@ abstract final class AppRouter {
     ],
   );
 
-  static Widget _dateShift(GoRouterState state) {
+  /// Rebuilds when the data was loaded again, which replaces the models.
+  static Widget _live(Widget Function() build) => ListenableBuilder(
+    listenable: DatabaseService.instance,
+    builder: (_, _) => build(),
+  );
+
+  static Widget _withOwnStudio(Widget Function(Studio studio) build) {
+    final user = AuthService.instance.currentUser;
+    return user == null
+        ? const SizedBox.shrink()
+        : build(DatabaseService.instance.studioForOwner(user));
+  }
+
+  /// A page of the notebook: a session's, or the general one.
+  static Widget _note(GoRouterState state) {
+    final key = state.pathParameters['key']!;
+    if (key == DatabaseService.generalNote) {
+      return NoteScreen(noteKey: key, title: 'My songs and ideas');
+    }
+    final user = AuthService.instance.currentUser;
+    final booking = user == null
+        ? null
+        : DatabaseService.instance
+              .sessionsWithNotes(user.id)
+              .where((b) => b.noteKey == key)
+              .firstOrNull;
+    return booking == null
+        ? const _NotFound()
+        : NoteScreen(noteKey: key, title: booking.studioName);
+  }
+
+  static Widget _dateShift(GoRouterState state) => _live(() {
     final studio = DatabaseService.instance.studioById(
       state.pathParameters['id']!,
     );
@@ -220,12 +304,12 @@ abstract final class AppRouter {
       initialShift: StudioShift.values
           .asNameMap()[state.uri.queryParameters['shift']],
     );
-  }
+  });
 
   static Widget _withQuote(
     GoRouterState state,
     Widget Function(BookingQuote quote) build,
-  ) {
+  ) => _live(() {
     final studio = DatabaseService.instance.studioById(
       state.pathParameters['id']!,
     );
@@ -236,13 +320,13 @@ abstract final class AppRouter {
       return const _NotFound();
     }
     return build(BookingQuote(studio: studio, day: day, shift: shift));
-  }
+  });
 
   /// Artists only see their own bookings.
   static Widget _withBooking(
     GoRouterState state,
     Widget Function(Booking booking) build,
-  ) {
+  ) => _live(() {
     final booking = DatabaseService.instance.bookingById(
       state.pathParameters['id']!,
     );
@@ -250,7 +334,7 @@ abstract final class AppRouter {
             booking.artistId != AuthService.instance.currentUser?.id
         ? const _NotFound()
         : build(booking);
-  }
+  });
 }
 
 class _NotFound extends StatelessWidget {

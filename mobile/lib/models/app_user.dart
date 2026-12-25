@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-enum UserRole { artist, studio }
+enum UserRole { artist, studio, admin }
 
 class AppUser {
   final String id;
@@ -9,7 +9,7 @@ class AppUser {
   final UserRole role;
   final String phone;
 
-  /// Asset path of the profile photo, or the photo the user picked.
+  /// Asset path or web address of the profile photo, or the photo the user picked.
   final String? photo;
   final Uint8List? pickedPhoto;
 

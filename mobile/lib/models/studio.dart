@@ -3,12 +3,19 @@ import 'dart:typed_data';
 import '../core/constants/app_constants.dart';
 import 'studio_shift.dart';
 
+enum StudioApproval { pending, approved, rejected }
+
 class StudioReview {
+  /// The session it is about, if the reader took part in it.
+  final String bookingUid;
+  final int rating;
   final String author;
   final String when;
   final String text;
 
   const StudioReview({
+    this.bookingUid = '',
+    this.rating = 5,
     required this.author,
     required this.when,
     required this.text,
@@ -31,19 +38,43 @@ class Studio {
   String room;
   int reviewCount;
   bool online;
+
+  /// Where the manager put the pin on the map.
+  double? latitude;
+  double? longitude;
+
+  /// From 0 to 100, worked out from the rating and the bookings.
+  double popularity;
+
+  /// Whether JamCon has checked the studio. Artists do not see it before.
+  StudioApproval approval;
+
+  /// Why JamCon turned the studio down.
+  String reviewNote;
+
+  /// Made up for testing: bookings are paid without real money.
+  final bool dummy;
+
+  /// Who runs it. Only admins see this.
+  final String ownerName;
   final List<StudioReview> reviews;
+
+  bool get approved => approval == StudioApproval.approved;
+  bool get pinned => latitude != null && longitude != null;
 
   /// Facility name to whether the studio currently offers it.
   final Map<String, bool> facilities;
 
-  /// Asset paths: the wide card, the grid card, the booking card and the
+  bool get visible => online && approved;
+
+  /// Asset paths or web addresses: the wide card, the grid card, the booking card and the
   /// details page.
   final String image;
   final String gridImage;
   final String thumbnail;
   final List<String> heroImages;
 
-  /// Asset paths of the gallery, and photos the manager added.
+  /// The gallery, and photos the manager added.
   final List<String> photos;
   final List<Uint8List> addedPhotos = [];
 
@@ -62,7 +93,14 @@ class Studio {
     this.room = 'Room A',
     this.reviewCount = 0,
     this.online = true,
-    this.reviews = const [],
+    this.latitude,
+    this.longitude,
+    this.popularity = 0,
+    this.approval = StudioApproval.approved,
+    this.reviewNote = '',
+    this.dummy = false,
+    this.ownerName = '',
+    List<StudioReview>? reviews,
     Map<String, bool>? facilities,
     this.image = 'assets/images/studio_audio_temple.jpg',
     this.gridImage = 'assets/images/discover_audio_temple.jpg',
@@ -70,11 +108,15 @@ class Studio {
     this.photos = const [],
     String? thumbnail,
   }) : thumbnail = thumbnail ?? image,
+       reviews = reviews ?? [],
        shifts = shifts ?? List.of(AppConstants.defaultShifts),
        facilities = facilities ?? {};
 
   int get ratePerHour => ratePerShift ~/ StudioShift.hours;
   set ratePerHour(int value) => ratePerShift = value * StudioShift.hours;
+
+  /// The full address, or the area while there is none.
+  String get place => address.isEmpty ? location : address;
 
   /// `Andheri West`, from `Andheri West, Mumbai`.
   String get area => location.split(',').first.trim();

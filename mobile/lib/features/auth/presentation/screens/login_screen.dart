@@ -4,6 +4,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../models/app_user.dart';
 import '../../../../services/auth_service.dart';
+import '../../../../services/backend/backend.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
@@ -34,6 +35,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
+  static final _idPattern = RegExp(
+    r'^[a-z0-9]+(-[a-z0-9]+)*$',
+    caseSensitive: false,
+  );
+
   @override
   void dispose() {
     _name.dispose();
@@ -44,7 +50,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String? get _problem {
     if (_registering && _name.text.trim().isEmpty) return 'Enter your name.';
-    if (!_emailPattern.hasMatch(_email.text.trim())) {
+    // Test accounts sign in with an ID such as `audio-temple`.
+    final id = !_registering && _idPattern.hasMatch(_email.text.trim());
+    if (!id && !_emailPattern.hasMatch(_email.text.trim())) {
       return 'Enter a valid email address.';
     }
     if (_password.text.isEmpty) return 'Enter your password.';
@@ -61,17 +69,29 @@ class _LoginScreenState extends State<LoginScreen> {
     _run(
       'submit',
       () => _registering
-          ? AuthService.instance.signUp(
-              name: _name.text.trim(),
-              email: email,
-              password: _password.text,
-              role: _role,
-            )
+          ? _register(email)
           : AuthService.instance.signIn(email: email, password: _password.text),
     );
   }
 
-  Future<void> _run(String button, Future<AppUser> Function() signIn) async {
+  Future<void> _register(String email) async {
+    final done = await AuthService.instance.signUp(
+      name: _name.text.trim(),
+      email: email,
+      password: _password.text,
+      role: _role,
+    );
+    if (done || !mounted) return;
+    setState(() => _registering = false);
+    showInfoSheet(
+      context,
+      title: 'Confirm Your Email',
+      subtitle: 'Open the link we sent you, then sign in.',
+      lines: [('info', email)],
+    );
+  }
+
+  Future<void> _run(String button, Future<void> Function() signIn) async {
     if (_pending != null) return;
     FocusScope.of(context).unfocus();
     setState(() => _pending = button);
@@ -79,7 +99,12 @@ class _LoginScreenState extends State<LoginScreen> {
       await signIn();
     } catch (e) {
       debugPrint('Sign-in failed: $e');
-      if (mounted) showMessage(context, 'Could not sign in. Try again.');
+      if (mounted) {
+        showMessage(
+          context,
+          describeError(e, fallback: 'Could not sign in. Try again.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _pending = null);
     }
@@ -97,14 +122,16 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Widget _providerButton(String name, String icon) => Expanded(
-    child: AppButton(
-      name,
-      style: AppButtonStyle.outline,
-      loading: _pending == name,
-      icon: AppIcon(icon, size: 18),
-      onPressed: () =>
-          _run(name, () => AuthService.instance.signInWithProvider(name)),
+  Widget _googleButton() => AppButton(
+    'Google',
+    style: AppButtonStyle.outline,
+    loading: _pending == 'google',
+    icon: const AppIcon('circle_x', size: 18),
+    onPressed: () => _run(
+      'google',
+      () => AuthService.instance.signInWithGoogle(
+        role: _registering ? _role : null,
+      ),
     ),
   );
 
@@ -155,7 +182,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 16),
                     ],
                     AppTextField(
-                      label: 'EMAIL ADDRESS',
+                      label: _registering
+                          ? 'EMAIL ADDRESS'
+                          : 'EMAIL ADDRESS OR ID',
                       controller: _email,
                       hint: 'alex.music@gmail.com',
                       keyboardType: TextInputType.emailAddress,
@@ -212,13 +241,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 32),
                     const _OrDivider(),
                     const SizedBox(height: 32),
-                    Row(
-                      spacing: 16,
-                      children: [
-                        _providerButton('Google', 'circle_x'),
-                        _providerButton('Apple', 'apple'),
-                      ],
-                    ),
+                    // The design also has Apple, which needs a paid Apple
+                    // developer account first.
+                    _googleButton(),
                   ],
                 ),
               ),
@@ -262,6 +287,7 @@ class _ResetForm extends StatefulWidget {
 class _ResetFormState extends State<_ResetForm> {
   late final _email = TextEditingController(text: widget.initialEmail);
   bool _sending = false;
+  String? _problem;
 
   @override
   void dispose() {
@@ -272,8 +298,15 @@ class _ResetFormState extends State<_ResetForm> {
   Future<void> _send() async {
     setState(() => _sending = true);
     final email = _email.text.trim();
-    await AuthService.instance.sendPasswordReset(email);
-    if (mounted) Navigator.pop(context, email);
+    try {
+      await AuthService.instance.sendPasswordReset(email);
+      if (mounted) Navigator.pop(context, email);
+    } catch (e) {
+      debugPrint('Password reset failed: $e');
+      if (mounted) setState(() => _problem = describeError(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -288,6 +321,11 @@ class _ResetFormState extends State<_ResetForm> {
         keyboardType: TextInputType.emailAddress,
         onChanged: (_) => setState(() {}),
       ),
+      if (_problem != null)
+        Text(
+          _problem!,
+          style: AppTypography.geist(12, color: AppColors.danger),
+        ),
       AppButton(
         'Send Reset Link',
         loading: _sending,

@@ -31,15 +31,12 @@ class ManagerDashboardScreen extends StatelessWidget {
     BuildContext context,
     String studioId,
     List<BookingNotice> notices,
-    List<Booking> pending,
   ) async {
     final path = await showAppSheet<String>(
       context,
       title: 'Notifications',
-      subtitle: notices.isEmpty && pending.isEmpty
-          ? 'You are all caught up.'
-          : null,
-      builder: (_) => _Notifications(notices: notices, pending: pending),
+      subtitle: notices.isEmpty ? 'You are all caught up.' : null,
+      builder: (_) => _Notifications(notices: notices),
     );
     DatabaseService.instance.markNoticesRead(studioId);
     if (path != null && context.mounted) context.go(path);
@@ -59,16 +56,19 @@ class ManagerDashboardScreen extends StatelessWidget {
       final studio = db.studioForOwner(user);
       final bookings = db.bookingsForStudio(studio.id);
       final active = bookings.where((b) => b.status.isActive).toList();
-      final pending = bookings
-          .where((b) => b.status == BookingStatus.pending)
-          .toList();
       final today = active.where((b) => Format.dayOffset(b.day) == 0).toList()
         ..sort(DatabaseService.byStart);
       final activity = db.activityFor(studio.id);
-      final notices =
-          PreferencesService.instance.notifies(PreferencesService.newBookings)
-          ? db.noticesFor(studio.id)
-          : const <BookingNotice>[];
+      final prefs = PreferencesService.instance;
+      final notices = [
+        for (final notice in db.noticesFor(studio.id))
+          if (prefs.notifies(
+            notice.cancelled
+                ? PreferencesService.cancellations
+                : PreferencesService.newBookings,
+          ))
+            notice,
+      ];
 
       return AppPage(
         maxWidth: AppBreakpoints.wideContentWidth,
@@ -77,8 +77,7 @@ class ManagerDashboardScreen extends StatelessWidget {
           user: user,
           studio: studio,
           unread: notices.where((n) => !n.read).length,
-          onBell: () =>
-              _showNotifications(context, studio.id, notices, pending),
+          onBell: () => _showNotifications(context, studio.id, notices),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,12 +95,6 @@ class ManagerDashboardScreen extends StatelessWidget {
                   value: '${active.length}',
                   color: AppColors.primary,
                   onTap: () => context.go(AppPaths.activeJams),
-                ),
-                _StatCard(
-                  label: 'Pending Req',
-                  value: '${pending.length}',
-                  color: AppColors.secondary,
-                  onTap: () => context.go(AppPaths.requests),
                 ),
                 _StatCard(
                   label: 'Today Sess',
@@ -438,67 +431,69 @@ class _ActivityRow extends StatelessWidget {
 
 /// The sheet behind the bell. Pops the path to open when a row is tapped.
 class _Notifications extends StatelessWidget {
-  const _Notifications({required this.notices, required this.pending});
+  const _Notifications({required this.notices});
 
   final List<BookingNotice> notices;
-  final List<Booking> pending;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 10,
     children: [
-      if (notices.isNotEmpty) ...[
+      if (notices.any((n) => !n.cancelled)) ...[
         Text('New Bookings', style: AppTypography.sora(14)),
         for (final notice in notices)
-          _row(
-            context,
-            notice.booking,
-            '${Format.taka(notice.booking.advanceAmount)} advance paid · '
-            '${Format.ago(notice.booking.createdAt)}',
-            AppPaths.activeJams,
-            highlighted: !notice.read,
-          ),
+          if (!notice.cancelled)
+            _row(
+              context,
+              notice,
+              '${Format.taka(notice.booking.advanceAmount)} advance paid · '
+              '${Format.ago(notice.booking.createdAt)}',
+              AppPaths.activeJams,
+            ),
       ],
-      if (pending.isNotEmpty) ...[
-        if (notices.isNotEmpty) const SizedBox(height: 4),
-        Text('Requests', style: AppTypography.sora(14)),
-        for (final booking in pending)
-          _row(context, booking, 'Waiting for your answer', AppPaths.requests),
+      if (notices.any((n) => n.cancelled)) ...[
+        if (notices.any((n) => !n.cancelled)) const SizedBox(height: 4),
+        Text('Cancellations', style: AppTypography.sora(14)),
+        for (final notice in notices)
+          if (notice.cancelled)
+            _row(context, notice, 'The shift is open again', AppPaths.pastJams),
       ],
-      if (notices.isEmpty && pending.isEmpty)
+      if (notices.isEmpty)
         AppButton('Close', onPressed: () => Navigator.pop(context)),
     ],
   );
 
   Widget _row(
     BuildContext context,
-    Booking booking,
+    BookingNotice notice,
     String note,
-    String path, {
-    bool highlighted = false,
-  }) => SurfaceCard(
+    String path,
+  ) => SurfaceCard(
     color: AppColors.backgroundDark,
     radius: AppRadius.sm,
-    border: highlighted ? AppColors.primary : AppColors.border,
+    border: !notice.read ? AppColors.primary : AppColors.border,
     padding: const EdgeInsets.all(12),
     onTap: () => Navigator.pop(context, path),
     child: Row(
       spacing: 12,
       children: [
-        UserAvatar(size: 38, photo: UserAvatar.asset(booking.artistPhoto)),
+        UserAvatar(
+          size: 38,
+          photo: UserAvatar.asset(notice.booking.artistPhoto),
+        ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 2,
             children: [
               Text(
-                '${booking.artistName} · ${booking.room}',
+                '${notice.booking.artistName} · ${notice.booking.room}',
                 style: AppTypography.sora(13),
               ),
               Text(
-                '${Format.relativeDate(booking.day)} · '
-                '${booking.slot.shortRange}',
+                '${Format.relativeDate(notice.booking.day)} · '
+                '${notice.booking.slot.shortRange}',
                 style: AppTypography.geist(12),
               ),
               Text(

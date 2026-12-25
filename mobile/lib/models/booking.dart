@@ -27,6 +27,9 @@ extension BookingStatusX on BookingStatus {
 
 class Booking {
   final String id;
+
+  /// The row in the database. The sample data has none.
+  final String uid;
   final String studioId;
   final String studioName;
   final String artistId;
@@ -39,6 +42,13 @@ class Booking {
   final String verificationCode;
   BookingStatus status;
 
+  /// What was paid online, and whether it goes back to the artist.
+  final int advanceAmount;
+  bool refunded;
+
+  /// Whether the studio received the rest at the desk.
+  bool deskPaid;
+
   /// The number the studio sees, such as `JC-8821`.
   final String reference;
   final String room;
@@ -48,6 +58,7 @@ class Booking {
 
   Booking({
     required this.id,
+    this.uid = '',
     required this.studioId,
     required this.studioName,
     required this.artistId,
@@ -63,11 +74,17 @@ class Booking {
     this.room = 'Room A',
     this.session = 'Premium Setup',
     this.artistPhoto,
+    int? advance,
+    this.refunded = false,
+    this.deskPaid = false,
     DateTime? createdAt,
   }) : reference = reference ?? id,
+       advanceAmount = advance ?? AppConstants.advanceOf(total),
        createdAt = createdAt ?? DateTime.now();
 
-  int get advanceAmount => (total * AppConstants.advancePercent).round();
+  /// Names the notes of this session.
+  String get noteKey => uid.isEmpty ? id : uid;
+
   int get dueAmount => total - advanceAmount;
 
   /// The studio's share, without JamCon's platform fee.
@@ -78,12 +95,18 @@ class Booking {
 
   DateTime get day => DateTime.parse(date);
   StudioShift get slot => StudioShift.fromKey(shift);
+  DateTime get start => DateTime(day.year, day.month, day.day, slot.startHour);
+
+  /// Whether the artist gets the advance back when cancelling at [now].
+  bool refundableAt(DateTime now) =>
+      start.difference(now) >= AppConstants.refundNotice;
 }
 
-/// Tells a studio manager that a booking was paid and confirmed.
+/// Tells a studio manager that a booking was paid, or cancelled by the artist.
 class BookingNotice {
   final Booking booking;
-  bool read = false;
+  final bool cancelled;
+  bool read;
 
-  BookingNotice(this.booking);
+  BookingNotice(this.booking, {this.cancelled = false, this.read = false});
 }

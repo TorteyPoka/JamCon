@@ -23,9 +23,10 @@ class RevenueSummary {
     required this.pending,
     required this.refunds,
     this.change,
-  });
+    int? total,
+  }) : total = total ?? completed + pending + refunds;
 
-  int get total => completed + pending + refunds;
+  final int total;
 }
 
 enum TransactionStatus { received, pending, refunded }
