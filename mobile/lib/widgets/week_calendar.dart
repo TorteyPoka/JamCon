@@ -82,7 +82,7 @@ class _WeekCalendarState extends State<WeekCalendar> {
         child: AppIcon(
           icon,
           size: 12,
-          color: enabled ? Colors.white : AppColors.textSecondaryDark,
+          color: enabled ? AppColors.text : AppColors.textMuted,
         ),
       ),
     ),
@@ -93,9 +93,7 @@ class _WeekCalendarState extends State<WeekCalendar> {
     final past = day.isBefore(AppClock.today);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      side: selected
-          ? BorderSide.none
-          : const BorderSide(color: AppColors.border),
+      side: selected ? BorderSide.none : BorderSide(color: AppColors.border),
     );
     return Semantics(
       button: true,
@@ -106,7 +104,7 @@ class _WeekCalendarState extends State<WeekCalendar> {
       child: Opacity(
         opacity: past ? .35 : 1,
         child: Material(
-          color: selected ? AppColors.primary : AppColors.surfaceDark,
+          color: selected ? AppColors.primary : AppColors.surface,
           shape: shape,
           child: InkWell(
             customBorder: shape,
@@ -120,12 +118,16 @@ class _WeekCalendarState extends State<WeekCalendar> {
                     Format.weekday(day),
                     style: AppTypography.geist(
                       10,
-                      color: selected
-                          ? Colors.white
-                          : AppColors.textSecondaryDark,
+                      color: selected ? Colors.white : AppColors.textMuted,
                     ),
                   ),
-                  Text('${day.day}', style: AppTypography.sora(14)),
+                  Text(
+                    '${day.day}',
+                    style: AppTypography.sora(
+                      14,
+                      color: selected ? Colors.white : null,
+                    ),
+                  ),
                 ],
               ),
             ),

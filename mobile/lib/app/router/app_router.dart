@@ -39,6 +39,7 @@ import '../../services/auth_service.dart';
 import '../../services/database_service.dart';
 import '../../widgets/app_bottom_nav.dart';
 import '../../widgets/app_page.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/responsive.dart';
 import 'app_paths.dart';
 import 'navigation.dart';
@@ -218,6 +219,8 @@ abstract final class AppRouter {
       UserRole.studio => (AppPaths.manager, AppPaths.dashboard),
       UserRole.admin => (AppPaths.admin, AppPaths.adminStudios),
     };
+    // The splash screen moves on by itself.
+    if (path == AppPaths.splash) return null;
     if (AppPaths.public.contains(path)) return home;
     final here = [
       AppPaths.manager,
@@ -246,7 +249,7 @@ abstract final class AppRouter {
     pageBuilder: (_, state, shell) => MaterialPage<void>(
       key: state.pageKey,
       child: Scaffold(
-        body: shell,
+        body: TabTransition(index: shell.currentIndex, child: shell),
         bottomNavigationBar: AppBottomNav(
           items: items,
           selected: shell.currentIndex,

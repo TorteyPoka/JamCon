@@ -526,6 +526,18 @@ class DatabaseService extends ChangeNotifier {
     return day != 0 ? day : a.slot.startHour - b.slot.startHour;
   }
 
+  int _expired = 0;
+
+  /// Updates the screens when the shift of a confirmed booking has ended.
+  void checkExpired() {
+    final expired = _bookings
+        .where((b) => b.status == BookingStatus.expired)
+        .length;
+    if (expired == _expired) return;
+    _expired = expired;
+    notifyListeners();
+  }
+
   /// Changes the sample data only.
   void updateBookingStatus(Booking booking, BookingStatus status) {
     booking.status = status;
@@ -717,7 +729,11 @@ class DatabaseService extends ChangeNotifier {
   List<Booking> sessionsWithNotes(String artistId) => [
     for (final b in _bookings)
       if (b.artistId == artistId &&
-          (b.status.isActive || b.status == BookingStatus.completed))
+          (b.status.isActive ||
+              b.status == BookingStatus.completed ||
+              // Notes for a missed session are not lost.
+              (b.status == BookingStatus.expired &&
+                  noteText(b.noteKey).isNotEmpty)))
         b,
   ]..sort((a, b) => byStart(b, a));
 
@@ -800,8 +816,9 @@ class DatabaseService extends ChangeNotifier {
       (_activity[studioId] ??= []).insert(0, entry);
 
   /// The studio's share of a booking, without JamCon's fee. Of one that was
-  /// cancelled too late it keeps the advance.
-  static int _share(Booking b) => !b.status.isReleased
+  /// cancelled too late or missed it keeps the advance.
+  static int _share(Booking b) =>
+      !b.status.isReleased && (b.status != BookingStatus.expired || b.deskPaid)
       ? b.sessionFee
       : b.refunded
       ? 0
@@ -809,10 +826,7 @@ class DatabaseService extends ChangeNotifier {
 
   /// Whether the studio has earned its share.
   static bool _isEarned(Booking b) =>
-      !b.status.isActive ||
-      b.start
-          .add(const Duration(hours: StudioShift.hours))
-          .isBefore(AppClock.now());
+      !b.status.isActive || !AppClock.now().isBefore(b.end);
 
   RevenueSummary revenue(String studioId, RevenuePeriod period) {
     if (_hasSamples(studioId)) return _sampleRevenue(period);

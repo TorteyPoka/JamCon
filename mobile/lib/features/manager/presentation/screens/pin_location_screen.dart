@@ -6,6 +6,7 @@ import '../../../../app/router/app_paths.dart';
 import '../../../../app/router/navigation.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/utils/areas.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/database_service.dart';
 import '../../../../widgets/app_button.dart';
@@ -24,13 +25,13 @@ class PinLocationScreen extends StatefulWidget {
 }
 
 class _PinLocationScreenState extends State<PinLocationScreen> {
-  static const _dhaka = LatLng(23.7806, 90.4070);
-
   final _map = MapController();
   late final Studio _studio = widget.studio;
-  late final _start = _studio.pinned
-      ? LatLng(_studio.latitude!, _studio.longitude!)
-      : _dhaka;
+
+  /// Starts near the address, or else with all of Dhaka.
+  late final _start =
+      mapPlaceOf(_studio) ??
+      (center: const LatLng(23.7806, 90.4070), zoom: 12.0, exact: false);
 
   @override
   void dispose() {
@@ -75,10 +76,7 @@ class _PinLocationScreenState extends State<PinLocationScreen> {
             child: Text(
               'Move the map until the pin is on your entrance.',
               textAlign: TextAlign.center,
-              style: AppTypography.geist(
-                13,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(13, color: AppColors.textMuted),
             ),
           ),
           Expanded(
@@ -86,8 +84,8 @@ class _PinLocationScreenState extends State<PinLocationScreen> {
               children: [
                 StreetMap(
                   controller: _map,
-                  center: _start,
-                  zoom: _studio.pinned ? 17 : 12,
+                  center: _start.center,
+                  zoom: _start.zoom,
                 ),
                 const Center(
                   child: IgnorePointer(

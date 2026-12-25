@@ -55,7 +55,7 @@ class RemoteStore {
           .select(
             '*, booking_codes(code), payments(status, trx_id, refund_reason)',
           )
-          .not('status', 'in', '(hold,expired)')
+          .not('confirmed_at', 'is', null)
           .order('created_at', ascending: false)
           .limit(500),
       _client
@@ -333,6 +333,7 @@ class RemoteStore {
         'in_progress' => BookingStatus.inProgress,
         'completed' => BookingStatus.completed,
         'cancelled' => BookingStatus.cancelled,
+        'expired' => BookingStatus.expired,
         _ => BookingStatus.confirmed,
       },
       refunded: const {

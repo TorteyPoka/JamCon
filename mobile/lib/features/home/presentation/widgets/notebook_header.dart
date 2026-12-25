@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../widgets/app_button.dart';
-import 'notebook_background.dart';
+import 'jam_notes_preview.dart';
 
 /// The ruled-paper title bar of JamNotes.
 class NotebookHeader extends StatelessWidget {
@@ -15,34 +15,39 @@ class NotebookHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 51,
-    child: NotebookBackground(
-      widthFactor: 1.2383,
-      leftFactor: -.1347,
-      topFactor: -254.6 / 390,
-      child: Stack(
-        children: [
-          Positioned(
-            left: 15,
-            top: 9,
-            child: AppBackButton(
-              color: AppColors.primary,
-              border: null,
-              onPressed: onBack,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [AppColors.accentSurface, AppColors.background],
+        ),
+      ),
+      child: CustomPaint(
+        painter: const NoteRulesPainter(17),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 15,
+              top: 9,
+              child: AppBackButton(
+                color: AppColors.primary,
+                outlined: false,
+                onPressed: onBack,
+              ),
             ),
-          ),
-          Positioned(
-            left: 56,
-            right: 56,
-            top: 13,
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.sora(20, color: Colors.black),
+            Positioned(
+              left: 56,
+              right: 56,
+              top: 13,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.sora(20, color: AppColors.text),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

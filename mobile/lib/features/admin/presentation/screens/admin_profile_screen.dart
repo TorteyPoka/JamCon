@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../services/auth_service.dart';
+import '../../../../widgets/menu_rows.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/responsive.dart';
@@ -18,6 +19,7 @@ class AdminProfileScreen extends StatelessWidget {
       final user = AuthService.instance.currentUser;
       if (user == null) return const SizedBox.shrink();
       return AppPage(
+        ambient: true,
         header: const ScreenHeader('Admin'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -26,10 +28,13 @@ class AdminProfileScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               user.email,
-              style: AppTypography.geist(
-                13,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(13, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 24),
+            MenuCard(
+              icon: 'sliders',
+              label: 'Appearance',
+              onTap: () => showAppearanceSheet(context),
             ),
             const SizedBox(height: 24),
             AppButton(

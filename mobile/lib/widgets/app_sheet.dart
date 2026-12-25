@@ -43,7 +43,7 @@ class _AppSheet extends StatelessWidget {
         bottom: media.viewInsets.bottom,
       ),
       child: Material(
-        color: AppColors.surfaceDark,
+        color: AppColors.surface,
         clipBehavior: Clip.antiAlias,
         shape: const _TopLineBorder(),
         child: SingleChildScrollView(
@@ -76,7 +76,7 @@ class _AppSheet extends StatelessWidget {
                       subtitle!,
                       style: AppTypography.geist(
                         13,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                 ],

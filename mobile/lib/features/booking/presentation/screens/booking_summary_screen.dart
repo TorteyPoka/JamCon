@@ -110,17 +110,11 @@ class _StudioCard extends StatelessWidget {
               Text(studio.name, style: AppTypography.sora(16)),
               Text(
                 '${studio.room} · Premium Setup',
-                style: AppTypography.geist(
-                  12,
-                  color: AppColors.textSecondaryDark,
-                ),
+                style: AppTypography.geist(12, color: AppColors.textMuted),
               ),
               Text(
                 studio.location,
-                style: AppTypography.geist(
-                  12,
-                  color: AppColors.textSecondaryDark,
-                ),
+                style: AppTypography.geist(12, color: AppColors.textMuted),
               ),
             ],
           ),
@@ -203,10 +197,7 @@ class _Part extends StatelessWidget {
             Text(label, style: labelStyle),
             Text(
               note,
-              style: AppTypography.geist(
-                11,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(11, color: AppColors.textMuted),
             ),
           ],
         ),
@@ -234,21 +225,20 @@ class _Agreement extends StatelessWidget {
             width: 20,
             height: 20,
             decoration: BoxDecoration(
-              color: agreed ? AppColors.primary : AppColors.surfaceDark,
+              color: agreed ? AppColors.primary : AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadius.badge),
               border: agreed ? null : Border.all(color: AppColors.border),
             ),
             child: agreed
-                ? const Center(child: AppIcon('check', size: 12))
+                ? const Center(
+                    child: AppIcon('check', size: 12, color: Colors.white),
+                  )
                 : null,
           ),
           Expanded(
             child: Text(
               'I agree to the cancellation policy and studio rules.',
-              style: AppTypography.geist(
-                12,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(12, color: AppColors.textMuted),
             ),
           ),
         ],

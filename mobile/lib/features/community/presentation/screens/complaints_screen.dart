@@ -6,6 +6,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/responsive.dart';
@@ -48,11 +49,14 @@ class ComplaintsScreen extends StatelessWidget {
                 style: AppTypography.geist(
                   13,
                   height: 1.5,
-                  color: AppColors.textSecondaryDark,
+                  color: AppColors.textMuted,
                 ),
               ),
-            for (final complaint in complaints)
-              ComplaintCard(complaint: complaint),
+            for (final (i, complaint) in complaints.indexed)
+              Reveal(
+                index: i,
+                child: ComplaintCard(complaint: complaint),
+              ),
           ],
         ),
       );

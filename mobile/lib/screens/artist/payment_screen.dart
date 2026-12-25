@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/helpers.dart';
@@ -40,7 +41,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final a = widget.args;
     setState(() => _loading = true);
     // TODO(bKash Merchant): replace with real payment verification
-    final ok = await PaymentService.instance.verifyTransaction(_trx.text, advance);
+    final ok = await PaymentService.instance.verifyTransaction(
+      _trx.text,
+      advance,
+    );
     if (!mounted) return;
     setState(() => _loading = false);
     if (!ok) return showSnack(context, 'Enter a valid TrxID');
@@ -66,61 +70,104 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Confirm & Pay')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        GlassCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(a.studio.name,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            Text('${a.date}  •  ${a.shift}', style: const TextStyle(color: Colors.white70)),
-            const Divider(height: 28),
-            _row('Total', '৳$total'),
-            _row('Pay now (30%)', '৳$advance', color: AppColors.cyan),
-            _row('Pay at studio after session (70%)', '৳${total - advance}'),
-          ]),
-        ),
-        Wrap(spacing: 8, children: [
-          for (final m in AppConstants.paymentMethods)
-            ChoiceChip(
-              label: Text(m),
-              selected: _method == m,
-              onSelected: (_) => setState(() => _method = m),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  a.studio.name,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  '${a.date}  •  ${a.shift}',
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                const Divider(height: 28),
+                _row('Total', '৳$total'),
+                _row('Pay now (30%)', '৳$advance', color: AppColors.cyan),
+                _row(
+                  'Pay at studio after session (70%)',
+                  '৳${total - advance}',
+                ),
+              ],
             ),
-        ]),
-        const SizedBox(height: 16),
-        GlassCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Send ৳$advance via $_method (Send Money) to:'),
-            Row(children: [
-              const Text(AppConstants.paymentNumber,
-                  style: TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.cyan)),
-              IconButton(
-                icon: const Icon(Icons.copy),
-                onPressed: () {
-                  Clipboard.setData(const ClipboardData(text: AppConstants.paymentNumber));
-                  showSnack(context, 'Number copied');
-                },
-              ),
-            ]),
-          ]),
-        ),
-        TextField(
-          controller: _trx,
-          decoration: const InputDecoration(
-              hintText: 'Enter Transaction ID (TrxID)', prefixIcon: Icon(Icons.receipt_long)),
-        ),
-        const SizedBox(height: 20),
-        GradientButton(
-            text: 'Submit Booking', loading: _loading, onTap: () => _submit(advance)),
-      ]),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final m in AppConstants.paymentMethods)
+                ChoiceChip(
+                  label: Text(m),
+                  selected: _method == m,
+                  onSelected: (_) => setState(() => _method = m),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Send ৳$advance via $_method (Send Money) to:'),
+                Row(
+                  children: [
+                    const Text(
+                      AppConstants.paymentNumber,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.cyan,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.copy),
+                      onPressed: () {
+                        Clipboard.setData(
+                          const ClipboardData(text: AppConstants.paymentNumber),
+                        );
+                        showSnack(context, 'Number copied');
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          TextField(
+            controller: _trx,
+            decoration: const InputDecoration(
+              hintText: 'Enter Transaction ID (TrxID)',
+              prefixIcon: Icon(Icons.receipt_long),
+            ),
+          ),
+          const SizedBox(height: 20),
+          GradientButton(
+            text: 'Submit Booking',
+            loading: _loading,
+            onTap: () => _submit(advance),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _row(String label, String value, {Color? color}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Flexible(child: Text(label)),
-          Text(value, style: TextStyle(fontWeight: FontWeight.bold, color: color)),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(child: Text(label)),
+        Text(
+          value,
+          style: TextStyle(fontWeight: FontWeight.bold, color: color),
+        ),
+      ],
+    ),
+  );
 }

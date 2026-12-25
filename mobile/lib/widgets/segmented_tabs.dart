@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/theme/app_colors.dart';
+import '../app/theme/app_motion.dart';
 import '../app/theme/app_radius.dart';
 import '../app/theme/app_typography.dart';
 
@@ -26,40 +27,63 @@ class SegmentedTabs extends StatelessWidget {
     height: height,
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: AppColors.surfaceDark,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppRadius.sm),
     ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    child: Stack(
       children: [
-        for (final (i, label) in labels.indexed)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: i == selected,
-              child: Material(
-                color: i == selected ? AppColors.primary : Colors.transparent,
+        // Slides to the chosen tab.
+        AnimatedAlign(
+          duration: AppMotion.of(context, AppMotion.medium),
+          curve: AppMotion.curve,
+          alignment: Alignment(
+            labels.length < 2 ? 0 : -1 + 2 * selected / (labels.length - 1),
+            0,
+          ),
+          child: FractionallySizedBox(
+            widthFactor: 1 / labels.length,
+            heightFactor: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
                 borderRadius: BorderRadius.circular(AppRadius.xs),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.xs),
-                  onTap: () => onChanged(i),
-                  child: Center(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: AppTypography.sora(
-                        fontSize,
-                        weight: FontWeight.w600,
-                        color: i == selected
-                            ? Colors.white
-                            : AppColors.textSecondaryDark,
+              ),
+            ),
+          ),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, label) in labels.indexed)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: i == selected,
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                      onTap: () => onChanged(i),
+                      child: Center(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: AppTypography.sora(
+                            fontSize,
+                            weight: FontWeight.w600,
+                            color: i == selected
+                                ? Colors.white
+                                : AppColors.textMuted,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
+          ],
+        ),
       ],
     ),
   );

@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
+
 /// Lays [children] out in equal columns, as many as fit. Tiles in one row
 /// share their height.
 class TileGrid extends StatelessWidget {
@@ -37,7 +39,11 @@ class TileGrid extends StatelessWidget {
                   for (var i = row; i < row + columns; i++)
                     Expanded(
                       child: i < children.length
-                          ? children[i]
+                          ? Reveal(
+                              key: children[i].key,
+                              index: i,
+                              child: children[i],
+                            )
                           : const SizedBox.shrink(),
                     ),
                 ],

@@ -36,6 +36,7 @@ class StatusBadge extends StatelessWidget {
     BookingStatus.confirmed || BookingStatus.completed => AppColors.success,
     BookingStatus.inProgress => AppColors.secondary,
     BookingStatus.rejected || BookingStatus.cancelled => AppColors.danger,
+    BookingStatus.expired => AppColors.textMuted,
   };
 
   @override

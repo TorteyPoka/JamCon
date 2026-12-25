@@ -17,7 +17,6 @@ import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/app_sheet.dart';
 import '../../../../widgets/app_toggle.dart';
-import '../../../../widgets/location_map.dart';
 import '../../../../widgets/status_badge.dart';
 import '../../../../widgets/studio_map.dart';
 import '../../../../widgets/surface_card.dart';
@@ -135,15 +134,10 @@ class StudioManagementScreen extends StatelessWidget {
                   _Photos(studio: studio, onAdd: () => _addPhoto(studio)),
                   const CardLine(),
                   Text('Edit Location', style: AppTypography.sora(14)),
-                  LocationMap(
-                    label: 'Edit the location',
-                    height: 77,
-                    radius: 15,
-                    outlined: true,
-                    pin: const Offset(15, 29),
-                    onTap: () => _editLocation(context, studio),
+                  _MapLocation(
+                    studio: studio,
+                    onEdit: () => _editLocation(context, studio),
                   ),
-                  _MapLocation(studio: studio),
                   _PriceAndDescription(
                     studio: studio,
                     onChangePrice: () => _editPrice(context, studio),
@@ -197,32 +191,50 @@ class _Rejected extends StatelessWidget {
 
 /// The pin that artists see on the map.
 class _MapLocation extends StatelessWidget {
-  const _MapLocation({required this.studio});
+  const _MapLocation({required this.studio, required this.onEdit});
 
   final Studio studio;
+
+  /// Changes the written address.
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 10,
     children: [
-      if (studio.pinned)
-        ClipRRect(
-          borderRadius: BorderRadius.circular(15),
-          child: SizedBox(
-            height: 150,
-            child: PinnedMap(
-              studio: studio,
-              onTap: () => context.push(AppPaths.pinLocation),
+      MapPreview(
+        studio: studio,
+        label: 'Set the location',
+        onTap: () => context.push(AppPaths.pinLocation),
+      ),
+      Row(
+        spacing: 10,
+        children: [
+          Expanded(
+            child: AppButton(
+              'Edit Address',
+              height: 42,
+              fontSize: 13,
+              style: AppButtonStyle.surface,
+              onPressed: onEdit,
             ),
           ),
-        ),
-      AppButton(
-        studio.pinned ? 'Move the Pin' : 'Set Location on Map',
-        height: 42,
-        style: AppButtonStyle.surface,
-        icon: const AppIcon('map_pin', size: 16, color: AppColors.primary),
-        onPressed: () => context.push(AppPaths.pinLocation),
+          Expanded(
+            child: AppButton(
+              studio.pinned ? 'Move the Pin' : 'Set the Pin',
+              height: 42,
+              fontSize: 13,
+              style: AppButtonStyle.surface,
+              icon: const AppIcon(
+                'map_pin',
+                size: 16,
+                color: AppColors.primary,
+              ),
+              onPressed: () => context.push(AppPaths.pinLocation),
+            ),
+          ),
+        ],
       ),
     ],
   );
@@ -237,12 +249,12 @@ class _Cover extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final (label, color) = studio.approval == StudioApproval.rejected
-        ? ('● NOT APPROVED', AppColors.danger)
+        ? ('● NOT APPROVED', AppPalette.dark.danger)
         : !studio.approved
-        ? ('● WAITING FOR APPROVAL', AppColors.secondary)
+        ? ('● WAITING FOR APPROVAL', AppPalette.dark.secondary)
         : studio.online
-        ? ('● ONLINE', AppColors.success)
-        : ('● OFFLINE', AppColors.textSecondaryDark);
+        ? ('● ONLINE', AppPalette.dark.success)
+        : ('● OFFLINE', AppPalette.dark.textMuted);
     return SizedBox(
       height: 160 + top,
       width: double.infinity,
@@ -307,7 +319,7 @@ class _Heading extends StatelessWidget {
             ),
           ),
           if (studio.rating > 0) ...[
-            const AppIcon('star', size: 14, color: AppColors.warning),
+            AppIcon('star', size: 14, color: AppColors.warning),
             const SizedBox(width: 4),
             Text(
               '${studio.rating}',
@@ -319,7 +331,7 @@ class _Heading extends StatelessWidget {
       const SizedBox(height: 6),
       Text(
         studio.location,
-        style: AppTypography.geist(13, color: AppColors.textSecondaryDark),
+        style: AppTypography.geist(13, color: AppColors.textMuted),
       ),
       const SizedBox(height: 6),
       SurfaceCard(
@@ -392,17 +404,17 @@ class _Photos extends StatelessWidget {
               child: DashedBorder(
                 radius: AppRadius.sm,
                 child: SurfaceCard(
-                  border: null,
+                  outlined: false,
                   radius: AppRadius.sm,
                   padding: EdgeInsets.zero,
                   onTap: onAdd,
-                  child: const SizedBox.square(
+                  child: SizedBox.square(
                     dimension: 70,
                     child: Center(
                       child: AppIcon(
                         'plus',
                         size: 18,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ),
@@ -469,10 +481,7 @@ class _PriceAndDescription extends StatelessWidget {
               children: [
                 Text(
                   'Default Pricing',
-                  style: AppTypography.geist(
-                    12,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(12, color: AppColors.textMuted),
                 ),
                 Text(
                   '${Format.taka(studio.ratePerHour)}/hr',
@@ -505,7 +514,7 @@ class _PriceAndDescription extends StatelessWidget {
           style: AppTypography.geist(
             12,
             height: 1.5,
-            color: AppColors.textSecondaryDark,
+            color: AppColors.textMuted,
           ),
         ),
       ],
@@ -534,9 +543,7 @@ class _Facilities extends StatelessWidget {
                   entry.key,
                   style: AppTypography.geist(
                     13,
-                    color: entry.value
-                        ? Colors.white
-                        : AppColors.textSecondaryDark,
+                    color: entry.value ? AppColors.text : AppColors.textMuted,
                   ),
                 ),
               ),

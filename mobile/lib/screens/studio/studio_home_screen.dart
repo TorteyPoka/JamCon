@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/routes/app_routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
@@ -29,7 +30,9 @@ class _StudioHomeScreenState extends State<StudioHomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(studio.name),
-        actions: [IconButton(icon: const Icon(Icons.logout), onPressed: _logout)],
+        actions: [
+          IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
+        ],
       ),
       body: _tab == 0
           ? StudioBookingsTab(studio: studio)
@@ -40,7 +43,10 @@ class _StudioHomeScreenState extends State<StudioHomeScreen> {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.inbox), label: 'Bookings'),
-          NavigationDestination(icon: Icon(Icons.tune), label: 'Shifts & Price'),
+          NavigationDestination(
+            icon: Icon(Icons.tune),
+            label: 'Shifts & Price',
+          ),
         ],
       ),
     );

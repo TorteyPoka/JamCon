@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jamcon/app/router/app_paths.dart';
+import 'package:jamcon/core/utils/app_clock.dart';
 import 'package:jamcon/models/booking.dart';
 import 'package:jamcon/models/studio_shift.dart';
 import 'package:jamcon/services/auth_service.dart';
@@ -19,6 +20,9 @@ final _db = DatabaseService.instance;
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
+  // What just came into view rises into place first.
+  await settle(tester);
+  await tester.ensureVisible(finder);
   await tester.pump();
   await tester.tap(finder);
   await settle(tester);
@@ -30,6 +34,40 @@ Future<void> tapText(WidgetTester tester, String text) =>
 void main() {
   setUpAll(loadFonts);
 
+  group('a confirmed booking that never started', () {
+    // The demo artist's session is in two days, from 4 PM to 7 PM.
+    DateTime at(int hour) =>
+        DateTime(testNow.year, testNow.month, testNow.day + 2, hour);
+
+    testWidgets('moves to past jams when its shift ends', (tester) async {
+      await startApp(tester, AppPaths.bookings, email: _artist);
+      AppClock.now = () => at(18);
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('CONFIRMED'), findsOneWidget);
+      AppClock.now = () => at(19);
+      await tester.pump(const Duration(minutes: 1));
+      await settle(tester);
+      expect(find.text('CONFIRMED'), findsNothing);
+      expect(find.text('EXPIRED'), findsNothing);
+      await tapText(tester, 'Past Jams');
+      expect(find.text('EXPIRED'), findsOneWidget);
+      await tapText(tester, 'EXPIRED');
+      expect(find.text('Cancel Booking'), findsNothing);
+      expect(find.text('Advance Not Refunded'), findsOneWidget);
+    });
+
+    testWidgets('moves to the history of the studio', (tester) async {
+      await startApp(tester, AppPaths.activeJams, email: _manager);
+      AppClock.now = () => at(19);
+      await tester.pump(const Duration(minutes: 1));
+      await settle(tester);
+      expect(find.text('EXPIRED'), findsNothing);
+      expect(find.text('IN PROGRESS'), findsOneWidget);
+      await tapText(tester, 'History');
+      expect(find.text('EXPIRED'), findsNWidgets(3));
+    });
+  });
+
   group('getting in', () {
     testWidgets('splash leads to onboarding, then login', (tester) async {
       await startApp(tester, AppPaths.splash);
@@ -37,6 +75,14 @@ void main() {
       await settle(tester);
       await tapText(tester, 'Get Started');
       expect(find.text('Welcome Back'), findsOneWidget);
+    });
+
+    testWidgets('splash also shows to someone signed in', (tester) async {
+      await startApp(tester, AppPaths.splash, email: _artist);
+      expect(find.text('Find Your Perfect Jam'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('Hey, Alex!'), findsOneWidget);
     });
 
     testWidgets('sign in checks its input, then opens home', (tester) async {
@@ -374,13 +420,13 @@ void main() {
 
     testWidgets('puts the studio on the map', (tester) async {
       await startApp(tester, AppPaths.manageStudio, email: _manager);
-      await tapText(tester, 'Set Location on Map');
+      await tapText(tester, 'Set the Pin');
       await tester.drag(find.byType(FlutterMap), const Offset(-60, 40));
       await settle(tester);
       await tapText(tester, 'Save Location');
       final studio = _db.studioById('s1')!;
-      expect(studio.latitude, closeTo(23.79, .02));
-      expect(studio.longitude, greaterThan(90.407));
+      expect(studio.latitude, closeTo(19.14, .02));
+      expect(studio.longitude, greaterThan(72.83));
       expect(find.text('Move the Pin'), findsOneWidget);
     });
 
