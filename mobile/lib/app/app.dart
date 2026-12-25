@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -28,12 +30,17 @@ class _JamConAppState extends State<JamConApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final GoRouter _router = widget.router ?? AppRouter.router;
   late final AppLifecycleListener _lifecycle;
+  late final Timer _minute;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onResume: AuthService.instance.refreshIfStale,
+    );
+    _minute = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => DatabaseService.instance.checkExpired(),
     );
     DatabaseService.instance.onProblem = _showProblem;
     AuthService.instance.recovering.addListener(_askNewPassword);
@@ -42,6 +49,7 @@ class _JamConAppState extends State<JamConApp> {
 
   @override
   void dispose() {
+    _minute.cancel();
     _lifecycle.dispose();
     AuthService.instance.recovering.removeListener(_askNewPassword);
     super.dispose();

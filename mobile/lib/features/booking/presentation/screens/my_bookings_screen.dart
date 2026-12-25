@@ -73,12 +73,12 @@ class MyBookingsScreen extends StatelessWidget {
   );
 
   static List<Booking> _past(List<Booking> all) =>
-      all.where((b) => b.status == BookingStatus.completed).toList()
+      all.where((b) => b.status.isOver).toList()
         ..sort((a, b) => DatabaseService.byStart(b, a));
 
   /// Soonest first, with cancelled sessions at the end.
   static List<Booking> _upcoming(List<Booking> all) {
-    final rest = all.where((b) => b.status != BookingStatus.completed).toList()
+    final rest = all.where((b) => !b.status.isOver).toList()
       ..sort(DatabaseService.byStart);
     return [
       ...rest.where((b) => !b.status.isReleased),

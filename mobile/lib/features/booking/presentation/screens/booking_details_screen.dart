@@ -137,7 +137,7 @@ class BookingDetailsScreen extends StatelessWidget {
                   ),
                   if (status.isActive || status == BookingStatus.completed)
                     _AccessCode(booking: booking),
-                  if (status.isActive || status == BookingStatus.completed)
+                  if (status.isActive || status.isOver)
                     _actions(context, studio),
                   _payments(),
                   Row(
@@ -238,34 +238,37 @@ class BookingDetailsScreen extends StatelessWidget {
     ],
   );
 
-  Widget _payments() => SurfaceCard(
-    radius: AppRadius.card,
-    padding: const EdgeInsets.all(14),
-    child: Column(
-      spacing: 10,
-      children: [
-        ValueLine(
-          !booking.status.isReleased
-              ? 'Advance Paid Online'
-              : booking.refunded
-              ? 'Advance Refunded'
-              : 'Advance Not Refunded',
-          Format.taka(booking.advanceAmount),
-          valueStyle: AppTypography.sora(13, weight: FontWeight.w600),
-        ),
-        if (!booking.status.isReleased)
+  Widget _payments() {
+    final missed = booking.status == BookingStatus.expired;
+    return SurfaceCard(
+      radius: AppRadius.card,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        spacing: 10,
+        children: [
           ValueLine(
-            booking.deskPaid ? 'Paid at Studio' : 'To Pay at Studio',
-            Format.taka(booking.dueAmount),
-            valueStyle: AppTypography.sora(
-              13,
-              weight: FontWeight.w600,
-              color: AppColors.secondary,
-            ),
+            !booking.status.isReleased && !missed
+                ? 'Advance Paid Online'
+                : booking.refunded
+                ? 'Advance Refunded'
+                : 'Advance Not Refunded',
+            Format.taka(booking.advanceAmount),
+            valueStyle: AppTypography.sora(13, weight: FontWeight.w600),
           ),
-      ],
-    ),
-  );
+          if (!booking.status.isReleased && (!missed || booking.deskPaid))
+            ValueLine(
+              booking.deskPaid ? 'Paid at Studio' : 'To Pay at Studio',
+              Format.taka(booking.dueAmount),
+              valueStyle: AppTypography.sora(
+                13,
+                weight: FontWeight.w600,
+                color: AppColors.secondary,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AccessCode extends StatelessWidget {

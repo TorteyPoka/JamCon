@@ -296,6 +296,29 @@ select t.ok((select popularity > :before from public.studios where id = :'studio
 delete from public.bookings where reference = 'JC-POPULAR';
 select t.ok((select popularity = :before from public.studios where id = :'studio'), 'fewer bookings less');
 
+-- ---- Missed sessions ----
+set local role authenticated;
+select t.login(:habib);
+select public.payout_balance(:'studio') as before \gset
+set local role postgres;
+insert into public.bookings (id, reference, studio_id, artist_name, studio_name, room, day, slot, status, session_fee, platform_fee, advance, confirmed_at)
+  values ('00000000-0000-0000-0000-0000000000e1', 'JC-MISSED', :'studio', 'X', 'Y', 'Z', current_date - 41, 'morning', 'confirmed', 2400, 100, 750, now()),
+         ('00000000-0000-0000-0000-0000000000e2', 'JC-PLAYING', :'studio', 'X', 'Y', 'Z', current_date - 41, 'evening', 'in_progress', 2400, 100, 750, now()),
+         ('00000000-0000-0000-0000-0000000000e3', 'JC-AHEAD', :'studio', 'X', 'Y', 'Z', current_date + 41, 'evening', 'confirmed', 2400, 100, 750, now()),
+         ('00000000-0000-0000-0000-0000000000e4', 'JC-UNPAID', :'studio', 'X', 'Y', 'Z', current_date + 42, 'evening', 'expired', 2400, 100, 750, null);
+insert into public.payments (booking_id, provider_payment_id, amount, status)
+  values ('00000000-0000-0000-0000-0000000000e1', 'MISSED', 750, 'paid');
+select t.ok(public.expire_holds() = 1, 'a session that nobody started expires');
+select t.ok((select array_agg(reference order by reference) = '{JC-MISSED,JC-UNPAID}' from public.bookings
+  where status = 'expired' and reference in ('JC-MISSED', 'JC-PLAYING', 'JC-AHEAD', 'JC-UNPAID')), 'not one that runs or is ahead');
+set local role authenticated;
+select t.login(:habib);
+select t.ok((select count(*) = 1 from public.bookings where reference in ('JC-MISSED', 'JC-UNPAID')), 'the studio sees the missed one, not an unpaid hold');
+select t.ok(public.payout_balance(:'studio') = :before + 650, 'and keeps its advance');
+set local role postgres;
+delete from public.payments where provider_payment_id = 'MISSED';
+delete from public.bookings where reference in ('JC-MISSED', 'JC-PLAYING', 'JC-AHEAD', 'JC-UNPAID');
+
 -- ---- Session notes ----
 set local role authenticated;
 select t.login(:alex);

@@ -164,7 +164,7 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
           (booking.status == BookingStatus.completed &&
               Format.dayOffset(booking.day) >= -1),
     ManagerBookingsTab.past =>
-      booking.status == BookingStatus.completed || booking.status.isReleased,
+      booking.status.isOver || booking.status.isReleased,
   };
 }
 

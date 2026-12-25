@@ -1,4 +1,5 @@
 import '../core/constants/app_constants.dart';
+import '../core/utils/app_clock.dart';
 import 'studio_shift.dart';
 
 enum BookingStatus {
@@ -8,6 +9,9 @@ enum BookingStatus {
   completed,
   rejected,
   cancelled,
+
+  /// The shift ended without a check-in.
+  expired,
 }
 
 extension BookingStatusX on BookingStatus {
@@ -19,6 +23,10 @@ extension BookingStatusX on BookingStatus {
   /// Still ahead of, or in, the studio.
   bool get isActive =>
       this == BookingStatus.confirmed || this == BookingStatus.inProgress;
+
+  /// The time has passed, whether the artist came or not.
+  bool get isOver =>
+      this == BookingStatus.completed || this == BookingStatus.expired;
 
   /// The shift is free again.
   bool get isReleased =>
@@ -40,7 +48,7 @@ class Booking {
   final String paymentMethod;
   final String trxId;
   final String verificationCode;
-  BookingStatus status;
+  BookingStatus _status;
 
   /// What was paid online, and whether it goes back to the artist.
   final int advanceAmount;
@@ -69,7 +77,7 @@ class Booking {
     required this.paymentMethod,
     required this.trxId,
     required this.verificationCode,
-    this.status = BookingStatus.pending,
+    this._status = BookingStatus.pending,
     String? reference,
     this.room = 'Room A',
     this.session = 'Premium Setup',
@@ -81,6 +89,14 @@ class Booking {
   }) : reference = reference ?? id,
        advanceAmount = advance ?? AppConstants.advanceOf(total),
        createdAt = createdAt ?? DateTime.now();
+
+  /// A confirmed booking expires when its shift ends. The server does the same,
+  /// up to a minute later.
+  BookingStatus get status =>
+      _status == BookingStatus.confirmed && !AppClock.now().isBefore(end)
+      ? BookingStatus.expired
+      : _status;
+  set status(BookingStatus value) => _status = value;
 
   /// Names the notes of this session.
   String get noteKey => uid.isEmpty ? id : uid;
@@ -96,6 +112,8 @@ class Booking {
   DateTime get day => DateTime.parse(date);
   StudioShift get slot => StudioShift.fromKey(shift);
   DateTime get start => DateTime(day.year, day.month, day.day, slot.startHour);
+
+  DateTime get end => DateTime(day.year, day.month, day.day, slot.endHour);
 
   /// Whether the artist gets the advance back when cancelling at [now].
   bool refundableAt(DateTime now) =>

@@ -219,6 +219,8 @@ abstract final class AppRouter {
       UserRole.studio => (AppPaths.manager, AppPaths.dashboard),
       UserRole.admin => (AppPaths.admin, AppPaths.adminStudios),
     };
+    // The splash screen moves on by itself.
+    if (path == AppPaths.splash) return null;
     if (AppPaths.public.contains(path)) return home;
     final here = [
       AppPaths.manager,
