@@ -242,6 +242,8 @@ select t.login(:bela);
 
 -- ---- Reminders ----
 set local role postgres;
+-- Depending on the hour, the first booking has the same shift by now.
+update public.bookings set day = day - 7 where id = :'first';
 update public.bookings set status = 'confirmed', cancelled_at = null where reference = 'JC-SOON';
 select (public.slot_start(day, slot) - now() <= interval '2 hours')::int as due
   from public.bookings where reference = 'JC-SOON' \gset
