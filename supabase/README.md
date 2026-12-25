@@ -35,14 +35,16 @@ editor; the manager is notified.
 
 ## Running the app against it
 
+In `mobile/`:
+
 ```
-flutter run --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
-            --dart-define=SUPABASE_KEY=<publishable key>
+flutter run --dart-define-from-file=config/live.json
 ```
 
-Optional: `GOOGLE_CLIENT_ID` for Google sign-in, and `FIREBASE_API_KEY`,
+The file holds the project's address and publishable key. Both are public; never
+put a secret key there. It can also hold `GOOGLE_CLIENT_ID` for Google sign-in, and `FIREBASE_API_KEY`,
 `FIREBASE_APP_ID`, `FIREBASE_SENDER_ID` and `FIREBASE_PROJECT_ID` for phone
-notifications. Without the first two the app shows its sample data.
+notifications. Without the file the app shows its sample data.
 
 ## Tests
 
