@@ -5,6 +5,19 @@ abstract final class AppColors {
   static const primary = Color(0xFF7C3AED);
   static const secondary = Color(0xFFEC4899);
 
+  /// Main buttons, and other places that should stand out.
+  static const primaryBright = Color(0xFF9F5BFF);
+  static const primaryGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [primary, primaryBright],
+  );
+  static const brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [primary, secondary],
+  );
+
   static const backgroundLight = Color(0xFFF8F7FC);
   static const backgroundDark = Color(0xFF111111);
 

@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_motion.dart';
 import 'app_radius.dart';
 import 'app_typography.dart';
 
@@ -35,6 +37,16 @@ abstract final class AppTheme {
     brightness: Brightness.dark,
     primaryColor: AppColors.primary,
     scaffoldBackgroundColor: AppColors.backgroundDark,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        // iPhones keep their own, which can be swiped back.
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: JamPageTransitionsBuilder(),
+        TargetPlatform.windows: JamPageTransitionsBuilder(),
+        TargetPlatform.linux: JamPageTransitionsBuilder(),
+      },
+    ),
     fontFamily: 'Geist',
     textTheme: TextTheme(
       headlineLarge: AppTypography.headlineLarge,

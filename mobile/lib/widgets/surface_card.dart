@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/theme/app_colors.dart';
 import '../app/theme/app_radius.dart';
+import 'motion.dart';
 
 /// The rounded, outlined container behind almost everything in the design.
 /// The outline is drawn inside the box and takes no layout space, as in Figma.
@@ -16,6 +17,7 @@ class SurfaceCard extends StatelessWidget {
     this.borderRadius,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
+    this.gradient,
   });
 
   final Widget child;
@@ -27,26 +29,40 @@ class SurfaceCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
 
+  /// Painted over [color].
+  final Gradient? gradient;
+
   @override
   Widget build(BuildContext context) {
-    final content = Padding(padding: padding, child: child);
+    Widget content = Padding(padding: padding, child: child);
     final corners = borderRadius ?? BorderRadius.circular(radius);
-    return Material(
+    if (gradient != null) {
+      content = Ink(
+        decoration: BoxDecoration(gradient: gradient),
+        child: content,
+      );
+    }
+    final shape = RoundedRectangleBorder(borderRadius: corners);
+    Widget card(Widget inside) => Material(
       color: color,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: corners,
+      shape: shape.copyWith(
         side: border == null
             ? BorderSide.none
             : BorderSide(color: border!, width: borderWidth),
       ),
-      child: onTap == null
-          ? content
-          : InkWell(
-              onTap: onTap,
-              customBorder: RoundedRectangleBorder(borderRadius: corners),
-              child: content,
-            ),
+      child: inside,
+    );
+    if (onTap == null) return card(content);
+    return PressScale(
+      builder: (onHighlight) => card(
+        InkWell(
+          onTap: onTap,
+          onHighlightChanged: onHighlight,
+          customBorder: shape,
+          child: content,
+        ),
+      ),
     );
   }
 }

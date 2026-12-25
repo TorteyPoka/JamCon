@@ -9,6 +9,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../models/booking.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
@@ -129,12 +130,15 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
                 minTileWidth: 340,
                 spacing: 12,
                 children: [
-                  for (final booking in bookings)
-                    _JamCard(
-                      booking: booking,
-                      onTap: booking.status.isActive
-                          ? () => _openActive(booking)
-                          : null,
+                  for (final (i, booking) in bookings.indexed)
+                    Reveal(
+                      index: i,
+                      child: _JamCard(
+                        booking: booking,
+                        onTap: booking.status.isActive
+                            ? () => _openActive(booking)
+                            : null,
+                      ),
                     ),
                 ],
               ),

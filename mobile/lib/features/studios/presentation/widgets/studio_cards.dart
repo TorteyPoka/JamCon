@@ -7,6 +7,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../models/studio.dart';
 import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_icon.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/surface_card.dart';
 
 /// The yellow star with a studio's rating.
@@ -42,50 +43,58 @@ class StudioCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: 220,
-    child: SurfaceCard(
-      radius: AppRadius.card,
-      padding: EdgeInsets.zero,
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppImage(studio.image, height: 120),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  studio.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.sora(14),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  studio.location,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.geist(
-                    12,
-                    color: AppColors.textSecondaryDark,
+    child: StudioPhotoHero(
+      builder: (wrap, fly) => SurfaceCard(
+        radius: AppRadius.card,
+        padding: EdgeInsets.zero,
+        onTap: () {
+          fly();
+          onTap();
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            wrap(AppImage(studio.image, height: 120)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    studio.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.sora(14),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _hourly(studio),
-                      style: AppTypography.sora(13, color: AppColors.secondary),
+                  const SizedBox(height: 2),
+                  Text(
+                    studio.location,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.geist(
+                      12,
+                      color: AppColors.textSecondaryDark,
                     ),
-                    RatingLabel(studio.rating),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _hourly(studio),
+                        style: AppTypography.sora(
+                          13,
+                          color: AppColors.secondary,
+                        ),
+                      ),
+                      RatingLabel(studio.rating),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -99,50 +108,55 @@ class StudioGridCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SurfaceCard(
-    radius: AppRadius.card,
-    padding: EdgeInsets.zero,
-    onTap: onTap,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppImage(studio.gridImage, height: 100),
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
-            children: [
-              Text(
-                studio.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.sora(13),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      studio.shortArea,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.geist(
-                        11,
-                        color: AppColors.textSecondaryDark,
+  Widget build(BuildContext context) => StudioPhotoHero(
+    builder: (wrap, fly) => SurfaceCard(
+      radius: AppRadius.card,
+      padding: EdgeInsets.zero,
+      onTap: () {
+        fly();
+        onTap();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          wrap(AppImage(studio.gridImage, height: 100)),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Text(
+                  studio.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sora(13),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        studio.shortArea,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.geist(
+                          11,
+                          color: AppColors.textSecondaryDark,
+                        ),
                       ),
                     ),
-                  ),
-                  RatingLabel(studio.rating, iconSize: 10),
-                ],
-              ),
-              Text(
-                _hourly(studio),
-                style: AppTypography.sora(12, color: AppColors.secondary),
-              ),
-            ],
+                    RatingLabel(studio.rating, iconSize: 10),
+                  ],
+                ),
+                Text(
+                  _hourly(studio),
+                  style: AppTypography.sora(12, color: AppColors.secondary),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

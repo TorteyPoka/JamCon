@@ -374,13 +374,13 @@ void main() {
 
     testWidgets('puts the studio on the map', (tester) async {
       await startApp(tester, AppPaths.manageStudio, email: _manager);
-      await tapText(tester, 'Set Location on Map');
+      await tapText(tester, 'Set the Pin');
       await tester.drag(find.byType(FlutterMap), const Offset(-60, 40));
       await settle(tester);
       await tapText(tester, 'Save Location');
       final studio = _db.studioById('s1')!;
-      expect(studio.latitude, closeTo(23.79, .02));
-      expect(studio.longitude, greaterThan(90.407));
+      expect(studio.latitude, closeTo(19.14, .02));
+      expect(studio.longitude, greaterThan(72.83));
       expect(find.text('Move the Pin'), findsOneWidget);
     });
 

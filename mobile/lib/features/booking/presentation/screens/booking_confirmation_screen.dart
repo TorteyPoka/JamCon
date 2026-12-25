@@ -10,6 +10,7 @@ import '../../../../models/booking.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/glow.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/responsive.dart';
 import '../../../../widgets/surface_card.dart';
 
@@ -39,58 +40,72 @@ class BookingConfirmationScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 32,
                     children: [
-                      const Center(child: _SuccessMark()),
-                      Column(
-                        spacing: 8,
-                        children: [
-                          Text(
-                            'Booking Confirmed!',
-                            textAlign: TextAlign.center,
-                            style: AppTypography.sora(
-                              24,
-                              weight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            'Booking ID: #${booking.id}',
-                            style: AppTypography.geist(
-                              14,
-                              color: AppColors.textSecondaryDark,
-                            ),
-                          ),
-                        ],
+                      const Center(
+                        child: PopIn(
+                          duration: Duration(milliseconds: 700),
+                          child: _SuccessMark(),
+                        ),
                       ),
-                      SurfaceCard(
+                      Reveal(
+                        index: 2,
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 12,
+                          spacing: 8,
                           children: [
                             Text(
-                              booking.studioName,
-                              style: AppTypography.sora(16),
+                              'Booking Confirmed!',
+                              textAlign: TextAlign.center,
+                              style: AppTypography.sora(
+                                24,
+                                weight: FontWeight.w800,
+                              ),
                             ),
-                            Text(booking.roomAndSession, style: muted),
-                            const CardLine(),
-                            SizedBox(
-                              width: double.infinity,
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Date: ${Format.fullDate(booking.day)}',
-                                    style: muted,
-                                  ),
-                                  Text(
-                                    'Shift: ${booking.slot.shortRange}',
-                                    style: muted,
-                                  ),
-                                ],
+                            Text(
+                              'Booking ID: #${booking.id}',
+                              style: AppTypography.geist(
+                                14,
+                                color: AppColors.textSecondaryDark,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      _CodeBox(code: booking.verificationCode),
+                      Reveal(
+                        index: 4,
+                        child: SurfaceCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 12,
+                            children: [
+                              Text(
+                                booking.studioName,
+                                style: AppTypography.sora(16),
+                              ),
+                              Text(booking.roomAndSession, style: muted),
+                              const CardLine(),
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'Date: ${Format.fullDate(booking.day)}',
+                                      style: muted,
+                                    ),
+                                    Text(
+                                      'Shift: ${booking.slot.shortRange}',
+                                      style: muted,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Reveal(
+                        index: 6,
+                        child: _CodeBox(code: booking.verificationCode),
+                      ),
                       Column(
                         spacing: 12,
                         children: [

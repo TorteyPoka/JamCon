@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_motion.dart';
 
 IconData _icon(bool full) =>
     full ? Icons.star_rounded : Icons.star_outline_rounded;
@@ -46,7 +47,12 @@ class StarPicker extends StatelessWidget {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           color: AppColors.warning,
-          icon: Icon(_icon(i <= rating)),
+          icon: AnimatedScale(
+            scale: i <= rating ? 1.12 : 1,
+            duration: AppMotion.medium,
+            curve: AppMotion.bounce,
+            child: Icon(_icon(i <= rating)),
+          ),
           onPressed: () => onChanged(i),
         ),
     ],

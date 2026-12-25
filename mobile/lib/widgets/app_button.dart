@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../app/theme/app_colors.dart';
+import '../app/theme/app_motion.dart';
 import '../app/theme/app_radius.dart';
 import '../app/theme/app_typography.dart';
 import 'app_icon.dart';
+import 'motion.dart';
 
 enum AppButtonStyle {
   primary(AppColors.primary, null, Colors.white),
@@ -54,49 +56,61 @@ class AppButton extends StatelessWidget {
       enabled: onPressed != null,
       child: Opacity(
         opacity: onPressed == null ? .45 : 1,
-        child: Material(
-          color: style.fill,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: style.border == null
-                ? BorderSide.none
-                : BorderSide(color: style.border!),
-          ),
-          child: InkWell(
-            borderRadius: radius,
-            onTap: loading ? null : onPressed,
-            child: SizedBox(
-              height: height,
-              child: Center(
-                child: loading
-                    ? SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: style.text,
-                        ),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (icon != null) ...[
-                            icon!,
-                            const SizedBox(width: 8),
-                          ],
-                          Flexible(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.sora(
-                                fontSize,
-                                weight: FontWeight.w600,
-                                color: style.text,
-                              ),
+        child: PressScale(
+          builder: (onHighlight) => Material(
+            color: style.fill,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: style.border == null
+                  ? BorderSide.none
+                  : BorderSide(color: style.border!),
+            ),
+            child: InkWell(
+              borderRadius: radius,
+              onTap: loading ? null : onPressed,
+              onHighlightChanged: onHighlight,
+              child: Ink(
+                height: height,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  gradient: style == AppButtonStyle.primary
+                      ? AppColors.primaryGradient
+                      : null,
+                ),
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.medium,
+                    child: loading
+                        ? SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: style.text,
                             ),
+                          )
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (icon != null) ...[
+                                icon!,
+                                const SizedBox(width: 8),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.sora(
+                                    fontSize,
+                                    weight: FontWeight.w600,
+                                    color: style.text,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -138,15 +152,19 @@ class CircleIconButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: tooltip,
-        child: Material(
-          color: color,
-          shape: shape,
-          child: InkWell(
-            customBorder: shape,
-            onTap: onPressed,
-            child: SizedBox.square(
-              dimension: size,
-              child: Center(child: icon),
+        child: PressScale(
+          scale: .9,
+          builder: (onHighlight) => Material(
+            color: color,
+            shape: shape,
+            child: InkWell(
+              customBorder: shape,
+              onTap: onPressed,
+              onHighlightChanged: onHighlight,
+              child: SizedBox.square(
+                dimension: size,
+                child: Center(child: icon),
+              ),
             ),
           ),
         ),

@@ -7,6 +7,7 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/responsive.dart';
 import '../../../../widgets/segmented_tabs.dart';
@@ -75,10 +76,13 @@ class _AdminStudiosScreenState extends State<AdminStudiosScreen> {
                   ),
                 ),
               ),
-            for (final studio in studios)
-              StudioRow(
-                studio: studio,
-                onTap: () => context.push(AppPaths.adminStudio(studio.id)),
+            for (final (i, studio) in studios.indexed)
+              Reveal(
+                index: i,
+                child: StudioRow(
+                  studio: studio,
+                  onTap: () => context.push(AppPaths.adminStudio(studio.id)),
+                ),
               ),
           ],
         ),

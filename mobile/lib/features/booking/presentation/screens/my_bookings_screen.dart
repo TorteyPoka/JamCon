@@ -11,6 +11,7 @@ import '../../../../models/booking.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_page.dart';
@@ -58,9 +59,12 @@ class MyBookingsScreen extends StatelessWidget {
                 minTileWidth: 340,
                 children: [
                   for (final (i, booking) in bookings.indexed)
-                    _BookingCard(
-                      booking: booking,
-                      highlighted: i == 0 && booking.status.isActive,
+                    Reveal(
+                      index: i,
+                      child: _BookingCard(
+                        booking: booking,
+                        highlighted: i == 0 && booking.status.isActive,
+                      ),
                     ),
                 ],
               ),

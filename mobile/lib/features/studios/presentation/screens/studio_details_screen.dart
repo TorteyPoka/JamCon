@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_paths.dart';
 import '../../../../app/router/navigation.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_motion.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/app_clock.dart';
@@ -20,7 +21,7 @@ import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
-import '../../../../widgets/location_map.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/responsive.dart';
 import '../../../../widgets/route_button.dart';
 import '../../../../widgets/studio_map.dart';
@@ -82,54 +83,39 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 20,
                 children: [
-                  _Title(studio: studio),
-                  const CardLine(),
-                  _Section(
-                    title: 'Facilities',
-                    child: _Facilities(labels: studio.facilityLabels),
-                  ),
-                  _TodaysShifts(studio: studio, onBook: book),
-                  _Section(
-                    title: 'Where are We Located?',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 10,
-                      children: [
-                        if (studio.pinned)
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            child: SizedBox(
-                              height: 150,
-                              child: PinnedMap(
-                                studio: studio,
-                                onTap: () => _showAddress(context, studio),
-                              ),
-                            ),
-                          )
-                        else
-                          LocationMap(
-                            label: 'Show the address',
-                            height: 70,
-                            radius: AppRadius.sm,
-                            pin: const Offset(10, 26),
-                            onTap: () => _showAddress(context, studio),
-                          ),
-                        BestRouteButton(studio: studio),
-                      ],
-                    ),
-                  ),
-                  _MyJams(studio: studio),
-                  if (studio.reviews.isNotEmpty)
+                  for (final (i, part) in [
+                    _Title(studio: studio),
+                    const CardLine(),
                     _Section(
-                      title: 'Musician Reviews',
+                      title: 'Facilities',
+                      child: _Facilities(labels: studio.facilityLabels),
+                    ),
+                    _TodaysShifts(studio: studio, onBook: book),
+                    _Section(
+                      title: 'Where are We Located?',
                       child: Column(
-                        spacing: 8,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
                         children: [
-                          for (final review in studio.reviews.take(20))
-                            _ReviewCard(review: review),
+                          MapPreview(studio: studio),
+                          BestRouteButton(studio: studio),
                         ],
                       ),
                     ),
+                    _MyJams(studio: studio),
+                    if (studio.reviews.isNotEmpty)
+                      _Section(
+                        title: 'Musician Reviews',
+                        child: Column(
+                          spacing: 8,
+                          children: [
+                            for (final review in studio.reviews.take(20))
+                              _ReviewCard(review: review),
+                          ],
+                        ),
+                      ),
+                  ].indexed)
+                    Reveal(index: i, child: part),
                 ],
               ),
             ),
@@ -138,21 +124,6 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
       );
     },
   );
-
-  static void _showAddress(BuildContext context, Studio studio) {
-    final address = studio.place;
-    showInfoSheet(
-      context,
-      title: studio.name,
-      lines: [
-        ('map_pin', address),
-        if (studio.landmark.isNotEmpty)
-          ('info', 'Landmark: ${studio.landmark}'),
-      ],
-      copy: address,
-      copyLabel: 'Copy Address',
-    );
-  }
 }
 
 class _Section extends StatelessWidget {
@@ -241,6 +212,9 @@ class _Hero extends StatefulWidget {
 class _HeroState extends State<_Hero> {
   int _page = 0;
 
+  /// The card this page was opened from.
+  final _photo = StudioPhotoHero.tapped;
+
   @override
   Widget build(BuildContext context) {
     final studio = widget.studio;
@@ -258,7 +232,11 @@ class _HeroState extends State<_Hero> {
             child: PageView(
               onPageChanged: (page) => setState(() => _page = page),
               children: [
-                for (final image in studio.heroImages) AppImage(image),
+                for (final (i, image) in studio.heroImages.indexed)
+                  if (i == 0 && _photo != null)
+                    Hero(tag: _photo, child: AppImage(image))
+                  else
+                    AppImage(image),
               ],
             ),
           ),
@@ -277,10 +255,15 @@ class _HeroState extends State<_Hero> {
                 CircleIconButton(
                   tooltip: saved ? 'Remove bookmark' : 'Bookmark',
                   color: AppColors.overlayButton,
-                  icon: AppIcon(
-                    'bookmark',
-                    size: 16,
-                    color: saved ? AppColors.secondary : Colors.white,
+                  icon: AnimatedScale(
+                    scale: saved ? 1.25 : 1,
+                    duration: AppMotion.medium,
+                    curve: AppMotion.bounce,
+                    child: AppIcon(
+                      'bookmark',
+                      size: 16,
+                      color: saved ? AppColors.secondary : Colors.white,
+                    ),
                   ),
                   onPressed: () {
                     DatabaseService.instance.toggleBookmark(studio.id);
@@ -303,7 +286,9 @@ class _HeroState extends State<_Hero> {
                 spacing: 6,
                 children: [
                   for (var i = 0; i < studio.heroImages.length; i++)
-                    Container(
+                    AnimatedContainer(
+                      duration: AppMotion.medium,
+                      curve: AppMotion.curve,
                       width: i == _page ? 16 : 4,
                       height: 4,
                       decoration: BoxDecoration(

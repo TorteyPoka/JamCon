@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../app/theme/app_motion.dart';
+
 /// Whether [path] is on the web rather than one of the app's assets.
 bool isWebImage(String path) => path.startsWith('http');
 
@@ -21,6 +23,13 @@ class AppImage extends StatelessWidget {
     width: width,
     height: height,
     fit: BoxFit.cover,
+    frameBuilder: (_, child, frame, ready) => ready
+        ? child
+        : AnimatedOpacity(
+            opacity: frame == null ? 0 : 1,
+            duration: AppMotion.medium,
+            child: child,
+          ),
     errorBuilder: (_, _, _) => Image.asset(
       'assets/images/studio_cover.jpg',
       width: width,

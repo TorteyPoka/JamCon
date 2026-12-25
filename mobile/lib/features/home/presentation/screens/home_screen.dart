@@ -17,6 +17,7 @@ import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/route_button.dart';
 import '../../../../widgets/status_badge.dart';
 import '../../../../widgets/surface_card.dart';
@@ -24,7 +25,7 @@ import '../../../../widgets/user_avatar.dart';
 import '../../../community/presentation/widgets/feedback_sheets.dart';
 import '../../../community/presentation/widgets/stars.dart';
 import '../../../studios/presentation/widgets/studio_cards.dart';
-import '../widgets/notebook_background.dart';
+import '../widgets/jam_notes_preview.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -132,56 +133,74 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (next != null) ...[
-              _Section(
-                title: 'Upcoming Booking',
-                child: _UpcomingCard(
-                  booking: next,
-                  studio: db.studioById(next.studioId),
-                  onTap: () => context.push(AppPaths.booking(next.id)),
+              Reveal(
+                index: 1,
+                child: _Section(
+                  title: 'Upcoming Booking',
+                  child: _UpcomingCard(
+                    booking: next,
+                    studio: db.studioById(next.studioId),
+                    onTap: () => context.push(AppPaths.booking(next.id)),
+                  ),
                 ),
               ),
               const SizedBox(height: 21),
             ],
             if (toRate != null) ...[
-              _Section(
-                title: 'How Was Your Last Jam?',
-                child: _RateCard(booking: toRate),
+              Reveal(
+                index: 1,
+                child: _Section(
+                  title: 'How Was Your Last Jam?',
+                  child: _RateCard(booking: toRate),
+                ),
               ),
               const SizedBox(height: 21),
             ],
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _JamNotesPill(onTap: () => context.go(AppPaths.jamNotes)),
+            Reveal(
+              index: 2,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: JamNotesPreview(sessions: db.sessionsWithNotes(user.id)),
+              ),
             ),
             const SizedBox(height: 20),
-            _OpenToday(studios: popular),
-            _PopularStudios(
-              studios: popular.take(10).toList(),
-              onOpen: (studio) => _openStudio(context, studio),
+            Reveal(index: 3, child: _OpenToday(studios: popular)),
+            Reveal(
+              index: 4,
+              child: _PopularStudios(
+                studios: popular.take(10).toList(),
+                onOpen: (studio) => _openStudio(context, studio),
+              ),
             ),
             if (saved.isNotEmpty) ...[
               const SizedBox(height: 25),
-              _Section(
-                title: 'Saved Studios',
-                child: Column(
-                  spacing: 8,
-                  children: [
-                    for (final studio in saved)
-                      StudioRow(
-                        studio: studio,
-                        onTap: () => _openStudio(context, studio),
-                      ),
-                  ],
+              Reveal(
+                index: 5,
+                child: _Section(
+                  title: 'Saved Studios',
+                  child: Column(
+                    spacing: 8,
+                    children: [
+                      for (final studio in saved)
+                        StudioRow(
+                          studio: studio,
+                          onTap: () => _openStudio(context, studio),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
             if (recent != null) ...[
               const SizedBox(height: 25),
-              _Section(
-                title: 'Recently Viewed',
-                child: StudioRow(
-                  studio: recent,
-                  onTap: () => _openStudio(context, recent),
+              Reveal(
+                index: 6,
+                child: _Section(
+                  title: 'Recently Viewed',
+                  child: StudioRow(
+                    studio: recent,
+                    onTap: () => _openStudio(context, recent),
+                  ),
                 ),
               ),
             ],
@@ -237,6 +256,12 @@ class _UpcomingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SurfaceCard(
     border: AppColors.primary,
+    gradient: const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF2B1650), AppColors.surfaceDark],
+      stops: [0, .75],
+    ),
     onTap: onTap,
     child: Column(
       spacing: 16,
@@ -281,9 +306,15 @@ class _UpcomingCard extends StatelessWidget {
         if (_countdown case final countdown?)
           SizedBox(
             width: double.infinity,
-            child: Text(
-              countdown,
-              style: AppTypography.sora(13, color: AppColors.secondary),
+            child: Row(
+              spacing: 6,
+              children: [
+                const PulseDot(color: AppColors.secondary),
+                Text(
+                  countdown,
+                  style: AppTypography.sora(13, color: AppColors.secondary),
+                ),
+              ],
             ),
           ),
         Row(
@@ -438,70 +469,6 @@ class _OpenToday extends StatelessWidget {
           ),
         ),
       );
-}
-
-class _JamNotesPill extends StatelessWidget {
-  const _JamNotesPill({required this.onTap});
-
-  final VoidCallback onTap;
-
-  static final _radius = BorderRadius.circular(44);
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'JamNotes',
-    excludeSemantics: true,
-    child: Material(
-      color: AppColors.backgroundDark,
-      borderRadius: _radius,
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 57,
-        child: NotebookBackground(
-          widthFactor: 1.0182,
-          leftFactor: -.0097,
-          topFactor: -136 / 358,
-          child: InkWell(
-            onTap: onTap,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: _radius,
-                border: Border.all(color: AppColors.primary),
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    left: 0,
-                    right: 6,
-                    top: 21,
-                    child: Text(
-                      'JamNotes',
-                      textAlign: TextAlign.center,
-                      style: AppTypography.sora(15, color: Colors.black),
-                    ),
-                  ),
-                  const Positioned(
-                    right: 10,
-                    top: 0,
-                    bottom: 0,
-                    width: 48,
-                    child: Center(
-                      child: AppIcon(
-                        'star_circle',
-                        size: 20,
-                        color: AppColors.m3OnPrimaryDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 class _PopularStudios extends StatelessWidget {

@@ -17,7 +17,6 @@ import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/app_sheet.dart';
 import '../../../../widgets/app_toggle.dart';
-import '../../../../widgets/location_map.dart';
 import '../../../../widgets/status_badge.dart';
 import '../../../../widgets/studio_map.dart';
 import '../../../../widgets/surface_card.dart';
@@ -135,15 +134,10 @@ class StudioManagementScreen extends StatelessWidget {
                   _Photos(studio: studio, onAdd: () => _addPhoto(studio)),
                   const CardLine(),
                   Text('Edit Location', style: AppTypography.sora(14)),
-                  LocationMap(
-                    label: 'Edit the location',
-                    height: 77,
-                    radius: 15,
-                    outlined: true,
-                    pin: const Offset(15, 29),
-                    onTap: () => _editLocation(context, studio),
+                  _MapLocation(
+                    studio: studio,
+                    onEdit: () => _editLocation(context, studio),
                   ),
-                  _MapLocation(studio: studio),
                   _PriceAndDescription(
                     studio: studio,
                     onChangePrice: () => _editPrice(context, studio),
@@ -197,32 +191,50 @@ class _Rejected extends StatelessWidget {
 
 /// The pin that artists see on the map.
 class _MapLocation extends StatelessWidget {
-  const _MapLocation({required this.studio});
+  const _MapLocation({required this.studio, required this.onEdit});
 
   final Studio studio;
+
+  /// Changes the written address.
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 10,
     children: [
-      if (studio.pinned)
-        ClipRRect(
-          borderRadius: BorderRadius.circular(15),
-          child: SizedBox(
-            height: 150,
-            child: PinnedMap(
-              studio: studio,
-              onTap: () => context.push(AppPaths.pinLocation),
+      MapPreview(
+        studio: studio,
+        label: 'Set the location',
+        onTap: () => context.push(AppPaths.pinLocation),
+      ),
+      Row(
+        spacing: 10,
+        children: [
+          Expanded(
+            child: AppButton(
+              'Edit Address',
+              height: 42,
+              fontSize: 13,
+              style: AppButtonStyle.surface,
+              onPressed: onEdit,
             ),
           ),
-        ),
-      AppButton(
-        studio.pinned ? 'Move the Pin' : 'Set Location on Map',
-        height: 42,
-        style: AppButtonStyle.surface,
-        icon: const AppIcon('map_pin', size: 16, color: AppColors.primary),
-        onPressed: () => context.push(AppPaths.pinLocation),
+          Expanded(
+            child: AppButton(
+              studio.pinned ? 'Move the Pin' : 'Set the Pin',
+              height: 42,
+              fontSize: 13,
+              style: AppButtonStyle.surface,
+              icon: const AppIcon(
+                'map_pin',
+                size: 16,
+                color: AppColors.primary,
+              ),
+              onPressed: () => context.push(AppPaths.pinLocation),
+            ),
+          ),
+        ],
       ),
     ],
   );

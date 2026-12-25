@@ -15,6 +15,7 @@ import '../../../../models/studio.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
 import '../../../../services/preferences_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_sheet.dart';
@@ -114,7 +115,11 @@ class ManagerDashboardScreen extends StatelessWidget {
                 minTileWidth: 340,
                 spacing: 10,
                 children: [
-                  for (final booking in today) _ScheduleRow(booking: booking),
+                  for (final (i, booking) in today.indexed)
+                    Reveal(
+                      index: i,
+                      child: _ScheduleRow(booking: booking),
+                    ),
                 ],
               ),
             const SizedBox(height: 29),
@@ -126,7 +131,8 @@ class ManagerDashboardScreen extends StatelessWidget {
               Column(
                 spacing: 8,
                 children: [
-                  for (final entry in activity.take(5)) _ActivityRow(entry),
+                  for (final (i, entry) in activity.take(5).indexed)
+                    Reveal(index: i, child: _ActivityRow(entry)),
                 ],
               ),
           ],
