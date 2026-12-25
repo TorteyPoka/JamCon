@@ -74,6 +74,7 @@ class ManagerDashboardScreen extends StatelessWidget {
       return AppPage(
         maxWidth: AppBreakpoints.wideContentWidth,
         padding: const EdgeInsets.fromLTRB(16, 9, 16, 16),
+        ambient: true,
         header: _Header(
           user: user,
           studio: studio,
@@ -100,7 +101,7 @@ class ManagerDashboardScreen extends StatelessWidget {
                 _StatCard(
                   label: 'Today Sess',
                   value: '${today.length}',
-                  color: Colors.white,
+                  color: AppColors.text,
                   onTap: () => context.push(AppPaths.shifts),
                 ),
               ],
@@ -115,11 +116,7 @@ class ManagerDashboardScreen extends StatelessWidget {
                 minTileWidth: 340,
                 spacing: 10,
                 children: [
-                  for (final (i, booking) in today.indexed)
-                    Reveal(
-                      index: i,
-                      child: _ScheduleRow(booking: booking),
-                    ),
+                  for (final booking in today) _ScheduleRow(booking: booking),
                 ],
               ),
             const SizedBox(height: 29),
@@ -148,10 +145,8 @@ class _Muted extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: AppTypography.geist(12, color: AppColors.textSecondaryDark),
-  );
+  Widget build(BuildContext context) =>
+      Text(text, style: AppTypography.geist(12, color: AppColors.textMuted));
 }
 
 class _Header extends StatelessWidget {
@@ -184,10 +179,7 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 'Hello, ${user.firstName}!',
-                style: AppTypography.geist(
-                  14,
-                  color: AppColors.textSecondaryDark,
-                ),
+                style: AppTypography.geist(14, color: AppColors.textMuted),
               ),
               Text(studio.name, style: AppTypography.sora(16)),
             ],
@@ -226,60 +218,63 @@ class _RevenueCard extends StatelessWidget {
     // Payouts go out on the 30th, or on the last day of February.
     final lastDay = DateTime(now.year, now.month + 1, 0).day;
     final payout = lastDay < 30 ? lastDay : 30;
-    return SurfaceCard(
-      border: AppColors.primary,
-      onTap: onTap,
-      child: Column(
-        spacing: 16,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text('Revenue Summary', style: AppTypography.sora(15)),
-              ),
-              Text(
-                'Payout ${Format.month(now)} $payout',
-                style: AppTypography.geist(
-                  12,
-                  weight: FontWeight.w600,
-                  color: AppColors.primary,
+    return AnimatedBorder(
+      radius: AppRadius.md,
+      child: SurfaceCard(
+        outlined: false,
+        onTap: onTap,
+        child: Column(
+          spacing: 16,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Revenue Summary', style: AppTypography.sora(15)),
                 ),
-              ),
-            ],
-          ),
-          const CardLine(),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final (label, period, color) in const [
-                ('Today', RevenuePeriod.today, Colors.white),
-                ('This Week', RevenuePeriod.week, AppColors.secondary),
-                ('This Month', RevenuePeriod.month, Colors.white),
-              ])
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      label,
-                      style: AppTypography.geist(
-                        11,
-                        color: AppColors.textSecondaryDark,
-                      ),
-                    ),
-                    Text(
-                      Format.taka(db.revenue(studioId, period).total),
-                      style: AppTypography.sora(
-                        16,
-                        weight: FontWeight.w800,
-                        color: color,
-                      ),
-                    ),
-                  ],
+                Text(
+                  'Payout ${Format.month(now)} $payout',
+                  style: AppTypography.geist(
+                    12,
+                    weight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
                 ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const CardLine(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final (label, period, color) in [
+                  ('Today', RevenuePeriod.today, AppColors.text),
+                  ('This Week', RevenuePeriod.week, AppColors.secondary),
+                  ('This Month', RevenuePeriod.month, AppColors.text),
+                ])
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        label,
+                        style: AppTypography.geist(
+                          11,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      Text(
+                        Format.taka(db.revenue(studioId, period).total),
+                        style: AppTypography.sora(
+                          16,
+                          weight: FontWeight.w800,
+                          color: color,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -302,7 +297,7 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
     child: SurfaceCard(
       radius: AppRadius.sm,
-      border: null,
+      outlined: false,
       padding: const EdgeInsets.all(12),
       onTap: onTap,
       child: Column(
@@ -321,10 +316,7 @@ class _StatCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               label,
-              style: AppTypography.geist(
-                11,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(11, color: AppColors.textMuted),
             ),
           ),
         ],
@@ -343,7 +335,7 @@ class _ScheduleRow extends StatelessWidget {
     final live = booking.status == BookingStatus.inProgress;
     return SurfaceCard(
       radius: AppRadius.sm,
-      border: null,
+      outlined: false,
       padding: const EdgeInsets.all(12),
       onTap: () => context.push(AppPaths.verify(booking.reference)),
       child: Row(
@@ -352,7 +344,7 @@ class _ScheduleRow extends StatelessWidget {
             width: 4,
             height: 32,
             decoration: BoxDecoration(
-              color: live ? AppColors.primary : AppColors.textSecondaryDark,
+              color: live ? AppColors.primary : AppColors.textMuted,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -365,10 +357,7 @@ class _ScheduleRow extends StatelessWidget {
                 Text(booking.roomAndSession, style: AppTypography.sora(13)),
                 Text(
                   'Artist: ${booking.artistName}',
-                  style: AppTypography.geist(
-                    11,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(11, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -382,15 +371,15 @@ class _ScheduleRow extends StatelessWidget {
                 style: AppTypography.geist(11, weight: FontWeight.w600),
               ),
               if (live)
-                const StatusBadge(
+                StatusBadge(
                   'LIVE',
                   color: AppColors.success,
                   padding: StatusBadge.tight,
                 )
               else
-                const StatusBadge(
+                StatusBadge(
                   'UPCOMING',
-                  color: AppColors.textSecondaryDark,
+                  color: AppColors.textMuted,
                   fill: AppColors.border,
                   padding: StatusBadge.tight,
                 ),
@@ -428,7 +417,7 @@ class _ActivityRow extends StatelessWidget {
               TextSpan(text: entry.after),
             ],
           ),
-          style: AppTypography.geist(12, color: AppColors.textSecondaryDark),
+          style: AppTypography.geist(12, color: AppColors.textMuted),
         ),
       ),
     ],
@@ -476,7 +465,7 @@ class _Notifications extends StatelessWidget {
     String note,
     String path,
   ) => SurfaceCard(
-    color: AppColors.backgroundDark,
+    color: AppColors.background,
     radius: AppRadius.sm,
     border: !notice.read ? AppColors.primary : AppColors.border,
     padding: const EdgeInsets.all(12),
@@ -504,10 +493,7 @@ class _Notifications extends StatelessWidget {
               ),
               Text(
                 note,
-                style: AppTypography.geist(
-                  11,
-                  color: AppColors.textSecondaryDark,
-                ),
+                style: AppTypography.geist(11, color: AppColors.textMuted),
               ),
             ],
           ),

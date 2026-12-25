@@ -6,18 +6,17 @@ import '../services/backend/backend.dart';
 import 'app_button.dart';
 import 'app_sheet.dart';
 import 'menu_rows.dart';
+import 'toast.dart';
 
-void showMessage(BuildContext context, String text, {SnackBarAction? action}) =>
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          action: action,
-          persist: false,
-          duration: const Duration(seconds: 3),
-        ),
-      );
+export 'toast.dart' show ToastKind;
+
+void showMessage(
+  BuildContext context,
+  String text, {
+  SnackBarAction? action,
+  ToastKind kind = ToastKind.info,
+}) =>
+    showToast(ScaffoldMessenger.of(context), text, action: action, kind: kind);
 
 /// Runs [action] and shows [done], or what went wrong. Returns whether it
 /// worked.
@@ -28,18 +27,20 @@ Future<bool> runAction(
 }) async {
   try {
     await action();
-    if (done != null && context.mounted) showMessage(context, done);
+    if (done != null && context.mounted)
+      showMessage(context, done, kind: ToastKind.success);
     return true;
   } catch (e) {
     debugPrint('Action failed: $e');
-    if (context.mounted) showMessage(context, describeError(e));
+    if (context.mounted)
+      showMessage(context, describeError(e), kind: ToastKind.error);
     return false;
   }
 }
 
 Future<void> copyText(BuildContext context, String text, String message) async {
   await Clipboard.setData(ClipboardData(text: text));
-  if (context.mounted) showMessage(context, message);
+  if (context.mounted) showMessage(context, message, kind: ToastKind.success);
 }
 
 /// A sheet with one or more facts and a button that copies [copy].

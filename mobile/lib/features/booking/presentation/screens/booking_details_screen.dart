@@ -99,7 +99,7 @@ class BookingDetailsScreen extends StatelessWidget {
                     top: MediaQuery.paddingOf(context).top,
                     child: AppBackButton(
                       color: AppColors.overlayButton,
-                      border: null,
+                      outlined: false,
                       onPressed: () => context.popOr(AppPaths.bookings),
                     ),
                   ),
@@ -225,10 +225,7 @@ class BookingDetailsScreen extends StatelessWidget {
             Text(booking.studioName, style: AppTypography.headlineSmall),
             Text(
               'Booking ID: #${booking.id}',
-              style: AppTypography.geist(
-                12,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(12, color: AppColors.textMuted),
             ),
           ],
         ),

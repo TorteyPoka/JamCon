@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/theme/app_theme.dart';
@@ -15,10 +16,12 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse =
-      AnimationController(vsync: this, duration: const Duration(seconds: 2))
-        ..repeat(reverse: true);
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  )..repeat(reverse: true);
 
   final _name = TextEditingController();
   final _email = TextEditingController();
@@ -50,9 +53,9 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
             name: _name.text.trim(),
             email: _email.text.trim(),
             password: _password.text,
-            role: _role)
-        : auth.signIn(
-            email: _email.text.trim(), password: _password.text));
+            role: _role,
+          )
+        : auth.signIn(email: _email.text.trim(), password: _password.text));
     final user = auth.currentUser!;
     if (!mounted) return;
     setState(() => _loading = false);
@@ -80,57 +83,88 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
-              child: Column(children: [
-                ScaleTransition(
-                  scale: Tween(begin: 0.9, end: 1.1).animate(
-                      CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
-                  child: ShaderMask(
-                    shaderCallback: (r) => AppColors.gradient.createShader(r),
-                    child: const Icon(Icons.graphic_eq, size: 100, color: Colors.white),
+              child: Column(
+                children: [
+                  ScaleTransition(
+                    scale: Tween(begin: 0.9, end: 1.1).animate(
+                      CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
+                    ),
+                    child: ShaderMask(
+                      shaderCallback: (r) => AppColors.gradient.createShader(r),
+                      child: const Icon(
+                        Icons.graphic_eq,
+                        size: 100,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
-                ),
-                const Text(AppConstants.appName,
-                    style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 2)),
-                const Text(AppConstants.tagline, style: TextStyle(color: Colors.white54)),
-                const SizedBox(height: 32),
-                if (_isSignUp) ...[
-                  TextField(
+                  const Text(
+                    AppConstants.appName,
+                    style: TextStyle(
+                      fontSize: 38,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const Text(
+                    AppConstants.tagline,
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                  const SizedBox(height: 32),
+                  if (_isSignUp) ...[
+                    TextField(
                       controller: _name,
                       decoration: const InputDecoration(
-                          hintText: 'Full name', prefixIcon: Icon(Icons.person))),
-                  const SizedBox(height: 12),
-                ],
-                TextField(
+                        hintText: 'Full name',
+                        prefixIcon: Icon(Icons.person),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
-                        hintText: 'Email', prefixIcon: Icon(Icons.email))),
-                const SizedBox(height: 12),
-                TextField(
+                      hintText: 'Email',
+                      prefixIcon: Icon(Icons.email),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
                     controller: _password,
                     obscureText: true,
                     decoration: const InputDecoration(
-                        hintText: 'Password', prefixIcon: Icon(Icons.lock))),
-                const SizedBox(height: 16),
-                Row(children: [
-                  _roleTile(UserRole.artist, 'Artist', Icons.mic),
-                  _roleTile(UserRole.studio, 'Studio', Icons.meeting_room),
-                ]),
-                const SizedBox(height: 24),
-                GradientButton(
-                  text: _isSignUp ? 'Create Account' : 'Enter the Jam',
-                  loading: _loading,
-                  onTap: _submit,
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                  child: Text(_isSignUp
-                      ? 'Already have an account? Log in'
-                      : 'New here? Create an account'),
-                ),
-                const Text('Demo mode: any email & password works',
-                    style: TextStyle(color: Colors.white38, fontSize: 12)),
-              ]),
+                      hintText: 'Password',
+                      prefixIcon: Icon(Icons.lock),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _roleTile(UserRole.artist, 'Artist', Icons.mic),
+                      _roleTile(UserRole.studio, 'Studio', Icons.meeting_room),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  GradientButton(
+                    text: _isSignUp ? 'Create Account' : 'Enter the Jam',
+                    loading: _loading,
+                    onTap: _submit,
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _isSignUp = !_isSignUp),
+                    child: Text(
+                      _isSignUp
+                          ? 'Already have an account? Log in'
+                          : 'New here? Create an account',
+                    ),
+                  ),
+                  const Text(
+                    'Demo mode: any email & password works',
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -152,13 +186,18 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
             color: selected ? null : Colors.white10,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Column(children: [
-            Icon(icon, color: selected ? Colors.black : Colors.white),
-            Text(label,
+          child: Column(
+            children: [
+              Icon(icon, color: selected ? Colors.black : Colors.white),
+              Text(
+                label,
                 style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: selected ? Colors.black : Colors.white)),
-          ]),
+                  fontWeight: FontWeight.bold,
+                  color: selected ? Colors.black : Colors.white,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

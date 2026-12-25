@@ -27,14 +27,14 @@ class SegmentedTabs extends StatelessWidget {
     height: height,
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: AppColors.surfaceDark,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppRadius.sm),
     ),
     child: Stack(
       children: [
         // Slides to the chosen tab.
         AnimatedAlign(
-          duration: AppMotion.medium,
+          duration: AppMotion.of(context, AppMotion.medium),
           curve: AppMotion.curve,
           alignment: Alignment(
             labels.length < 2 ? 0 : -1 + 2 * selected / (labels.length - 1),
@@ -74,7 +74,7 @@ class SegmentedTabs extends StatelessWidget {
                             weight: FontWeight.w600,
                             color: i == selected
                                 ? Colors.white
-                                : AppColors.textSecondaryDark,
+                                : AppColors.textMuted,
                           ),
                         ),
                       ),

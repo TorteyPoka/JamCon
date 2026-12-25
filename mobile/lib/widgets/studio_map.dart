@@ -57,7 +57,7 @@ class StreetMap extends StatelessWidget {
       initialZoom: zoom,
       minZoom: 5,
       maxZoom: 19,
-      backgroundColor: AppColors.surfaceDark,
+      backgroundColor: AppColors.surface,
       onTap: onTap == null ? null : (_, _) => onTap!(),
       interactionOptions: InteractionOptions(
         flags: interactive
@@ -82,7 +82,7 @@ class StreetMap extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             child: Text(
               '© OpenStreetMap contributors',
-              style: AppTypography.geist(9),
+              style: AppTypography.geist(9, color: Colors.white),
             ),
           ),
         ),
@@ -173,7 +173,11 @@ class StudioMap extends StatelessWidget {
                   ),
                   child: Text(
                     place == null ? 'Location not set yet' : 'Approximate area',
-                    style: AppTypography.geist(11, weight: FontWeight.w600),
+                    style: AppTypography.geist(
+                      11,
+                      weight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),

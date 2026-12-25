@@ -13,6 +13,7 @@ import '../../../../models/studio.dart';
 import '../../../../models/studio_shift.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/progress_motion.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
@@ -41,9 +42,16 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadToday();
   }
 
-  Future<void> _loadToday() => DatabaseService.instance
-      .loadOpenStudios(AppClock.today)
-      .catchError((Object e) => debugPrint('Loading shifts failed: $e'));
+  bool _loading = true;
+
+  Future<void> _loadToday() async {
+    try {
+      await DatabaseService.instance.loadOpenStudios(AppClock.today);
+    } catch (e) {
+      debugPrint('Loading shifts failed: $e');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
 
   Future<void> _refresh() async {
     await AuthService.instance.refresh();
@@ -92,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
         maxWidth: AppBreakpoints.wideContentWidth,
         padding: const EdgeInsets.only(bottom: 16),
         onRefresh: _refresh,
+        ambient: true,
         header: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
@@ -110,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Hey, ${user.firstName}!',
                       style: AppTypography.geist(
                         12,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                     Text(
@@ -164,7 +173,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            Reveal(index: 3, child: _OpenToday(studios: popular)),
+            Reveal(
+              index: 3,
+              child: _OpenToday(studios: popular, loading: _loading),
+            ),
             Reveal(
               index: 4,
               child: _PopularStudios(
@@ -254,94 +266,96 @@ class _UpcomingCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => SurfaceCard(
-    border: AppColors.primary,
-    gradient: const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFF2B1650), AppColors.surfaceDark],
-      stops: [0, .75],
-    ),
-    onTap: onTap,
-    child: Column(
-      spacing: 16,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(booking.studioName, style: AppTypography.sora(16)),
-                  Text(
-                    booking.roomAndSession,
-                    style: AppTypography.geist(
-                      12,
-                      color: AppColors.textSecondaryDark,
+  Widget build(BuildContext context) => AnimatedBorder(
+    radius: AppRadius.md,
+    child: SurfaceCard(
+      outlined: false,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.accentSurface, AppColors.surface],
+        stops: [0, .75],
+      ),
+      onTap: onTap,
+      child: Column(
+        spacing: 16,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(booking.studioName, style: AppTypography.sora(16)),
+                    Text(
+                      booking.roomAndSession,
+                      style: AppTypography.geist(
+                        12,
+                        color: AppColors.textMuted,
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              StatusBadge(
+                booking.status.label.toUpperCase(),
+                color: StatusBadge.colorOf(booking.status),
+                fontSize: 11,
+              ),
+            ],
+          ),
+          const CardLine(),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              runSpacing: 8,
+              children: [
+                _fact('calendar', Format.relativeDate(booking.day)),
+                _fact('alarm_clock', booking.slot.range),
+              ],
+            ),
+          ),
+          if (_countdown case final countdown?)
+            SizedBox(
+              width: double.infinity,
+              child: Row(
+                spacing: 6,
+                children: [
+                  Text(
+                    countdown,
+                    style: AppTypography.sora(13, color: AppColors.secondary),
                   ),
                 ],
               ),
             ),
-            StatusBadge(
-              booking.status.label.toUpperCase(),
-              color: StatusBadge.colorOf(booking.status),
-              fontSize: 11,
-            ),
-          ],
-        ),
-        const CardLine(),
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            runSpacing: 8,
+          Row(
+            spacing: 8,
             children: [
-              _fact('calendar', Format.relativeDate(booking.day)),
-              _fact('alarm_clock', booking.slot.range),
+              Expanded(
+                child: AppButton(
+                  'Ticket',
+                  height: 44,
+                  fontSize: 13,
+                  style: AppButtonStyle.surface,
+                  onPressed: () => context.push(AppPaths.ticket(booking.id)),
+                ),
+              ),
+              Expanded(
+                child: AppButton(
+                  'Notes',
+                  height: 44,
+                  fontSize: 13,
+                  style: AppButtonStyle.surface,
+                  onPressed: () => context.push(AppPaths.note(booking.noteKey)),
+                ),
+              ),
             ],
           ),
-        ),
-        if (_countdown case final countdown?)
-          SizedBox(
-            width: double.infinity,
-            child: Row(
-              spacing: 6,
-              children: [
-                const PulseDot(color: AppColors.secondary),
-                Text(
-                  countdown,
-                  style: AppTypography.sora(13, color: AppColors.secondary),
-                ),
-              ],
-            ),
-          ),
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: AppButton(
-                'Ticket',
-                height: 44,
-                fontSize: 13,
-                style: AppButtonStyle.surface,
-                onPressed: () => context.push(AppPaths.ticket(booking.id)),
-              ),
-            ),
-            Expanded(
-              child: AppButton(
-                'Notes',
-                height: 44,
-                fontSize: 13,
-                style: AppButtonStyle.surface,
-                onPressed: () => context.push(AppPaths.note(booking.noteKey)),
-              ),
-            ),
-          ],
-        ),
-        if (studio case final studio?) BestRouteButton(studio: studio),
-      ],
+          if (studio case final studio?) BestRouteButton(studio: studio),
+        ],
+      ),
     ),
   );
 
@@ -382,9 +396,10 @@ class _RateCard extends StatelessWidget {
 
 /// Studios with a free shift later today. Tapping a shift starts its booking.
 class _OpenToday extends StatelessWidget {
-  const _OpenToday({required this.studios});
+  const _OpenToday({required this.studios, required this.loading});
 
   final List<Studio> studios;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -399,7 +414,8 @@ class _OpenToday extends StatelessWidget {
             case final shifts when shifts.isNotEmpty)
           (studio, shifts),
     ];
-    if (open.isEmpty) return const SizedBox.shrink();
+    final waiting = loading && open.isEmpty && studios.isNotEmpty;
+    if (open.isEmpty && !waiting) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 25),
       child: Column(
@@ -417,6 +433,9 @@ class _OpenToday extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 10,
               children: [
+                if (waiting)
+                  for (var i = 0; i < 3; i++)
+                    const Skeleton(width: 220, height: 80),
                 for (final (studio, shifts) in open.take(10))
                   _card(context, studio, shifts),
               ],

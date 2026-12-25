@@ -10,8 +10,9 @@ class SurfaceCard extends StatelessWidget {
   const SurfaceCard({
     super.key,
     required this.child,
-    this.color = AppColors.surfaceDark,
-    this.border = AppColors.border,
+    this.color,
+    this.border,
+    this.outlined = true,
     this.borderWidth = 1,
     this.radius = AppRadius.md,
     this.borderRadius,
@@ -21,8 +22,13 @@ class SurfaceCard extends StatelessWidget {
   });
 
   final Widget child;
-  final Color color;
+
+  /// Defaults to the surface.
+  final Color? color;
+
+  /// The colour of the outline, if there is one.
   final Color? border;
+  final bool outlined;
   final double borderWidth;
   final double radius;
   final BorderRadius? borderRadius;
@@ -44,17 +50,20 @@ class SurfaceCard extends StatelessWidget {
     }
     final shape = RoundedRectangleBorder(borderRadius: corners);
     Widget card(Widget inside) => Material(
-      color: color,
+      color: color ?? AppColors.surface,
       clipBehavior: Clip.antiAlias,
       shape: shape.copyWith(
-        side: border == null
-            ? BorderSide.none
-            : BorderSide(color: border!, width: borderWidth),
+        side: outlined
+            ? BorderSide(color: border ?? AppColors.border, width: borderWidth)
+            : BorderSide.none,
       ),
       child: inside,
     );
     if (onTap == null) return card(content);
     return PressScale(
+      hover: Hover.lift,
+      radius: radius,
+      scale: .985,
       builder: (onHighlight) => card(
         InkWell(
           onTap: onTap,
@@ -110,16 +119,19 @@ class DashedBorder extends StatelessWidget {
     super.key,
     required this.child,
     required this.radius,
-    this.color = AppColors.border,
+    this.color,
   });
 
   final Widget child;
   final double radius;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    foregroundPainter: _DashedBorderPainter(radius: radius, color: color),
+    foregroundPainter: _DashedBorderPainter(
+      radius: radius,
+      color: color ?? AppColors.border,
+    ),
     child: child,
   );
 }

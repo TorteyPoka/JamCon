@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_paths.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_motion.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
@@ -11,6 +12,7 @@ import '../../../../models/studio_shift.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/backend/backend.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
@@ -144,7 +146,10 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
             onPressed: _verify,
           ),
           if (match != null) ...[
-            _MatchCard(booking: match),
+            PopIn(
+              duration: AppMotion.medium,
+              child: _MatchCard(booking: match),
+            ),
             if (!match.deskPaid)
               AppButton(
                 'Mark ${Format.taka(match.dueAmount)} as Paid',
@@ -163,10 +168,7 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
               Text(
                 'This session is already in progress.',
                 textAlign: TextAlign.center,
-                style: AppTypography.geist(
-                  12,
-                  color: AppColors.textSecondaryDark,
-                ),
+                style: AppTypography.geist(12, color: AppColors.textMuted),
               ),
           ],
         ],
@@ -187,7 +189,7 @@ class _Scanner extends StatelessWidget {
     radius: AppRadius.md,
     color: AppColors.primary,
     child: SurfaceCard(
-      border: null,
+      outlined: false,
       padding: EdgeInsets.zero,
       onTap: onTap,
       child: SizedBox(
@@ -200,10 +202,7 @@ class _Scanner extends StatelessWidget {
             const AppIcon('qr_code', size: 48, color: AppColors.primary),
             Text(
               'Align artist QR code or enter manually below',
-              style: AppTypography.geist(
-                13,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(13, color: AppColors.textMuted),
             ),
           ],
         ),
@@ -219,7 +218,7 @@ class _MatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppTypography.geist(12, color: AppColors.textSecondaryDark);
+    final muted = AppTypography.geist(12, color: AppColors.textMuted);
     return SurfaceCard(
       color: AppColors.success.withAlpha(0x0F),
       border: AppColors.success,
@@ -229,7 +228,7 @@ class _MatchCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const StatusBadge(
+              StatusBadge(
                 'CODE VERIFIED',
                 color: AppColors.success,
                 weight: FontWeight.w700,

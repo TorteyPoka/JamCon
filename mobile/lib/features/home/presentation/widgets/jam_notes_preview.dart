@@ -10,7 +10,6 @@ import '../../../../models/booking.dart';
 import '../../../../services/database_service.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
-import '../../../../widgets/motion.dart';
 import '../../../../widgets/surface_card.dart';
 
 /// The notebook on the home page: what the artist wrote last, and a way to
@@ -46,8 +45,8 @@ class JamNotesPreview extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(1.2),
         child: SurfaceCard(
-          color: const Color(0xFF18121F),
-          border: null,
+          color: AppColors.noteSurface,
+          outlined: false,
           radius: AppRadius.lg - 1.2,
           padding: const EdgeInsets.all(14),
           onTap: () => context.go(AppPaths.jamNotes),
@@ -66,7 +65,11 @@ class JamNotesPreview extends StatelessWidget {
                       gradient: AppColors.brandGradient,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-                    child: const SoundBars(),
+                    child: const AppIcon(
+                      'music',
+                      size: 20,
+                      color: Colors.white,
+                    ),
                   ),
                   Expanded(
                     child: Column(
@@ -83,16 +86,16 @@ class JamNotesPreview extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.geist(
                             12,
-                            color: AppColors.textSecondaryDark,
+                            color: AppColors.textMuted,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const AppIcon(
+                  AppIcon(
                     'chevron_right',
                     size: 14,
-                    color: AppColors.textSecondaryDark,
+                    color: AppColors.textMuted,
                   ),
                 ],
               ),
@@ -133,7 +136,7 @@ class NotePaper extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.sm),
       child: ColoredBox(
-        color: Colors.white.withValues(alpha: .05),
+        color: AppColors.text.withValues(alpha: .05),
         child: CustomPaint(
           painter: const NoteRulesPainter(_lineHeight),
           child: SizedBox(
@@ -145,22 +148,11 @@ class NotePaper extends StatelessWidget {
                 children: [
                   if (shown.isEmpty)
                     _line(
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 2,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'A riff, a lyric, a chord',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: style.copyWith(
-                                color: AppColors.textSecondaryDark,
-                              ),
-                            ),
-                          ),
-                          const _Cursor(),
-                        ],
+                      Text(
+                        'A riff, a lyric, a chord',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: style.copyWith(color: AppColors.textMuted),
                       ),
                     ),
                   for (final line in shown)
@@ -187,20 +179,6 @@ class NotePaper extends StatelessWidget {
   );
 }
 
-/// Blinks where the artist would start to write.
-class _Cursor extends StatelessWidget {
-  const _Cursor();
-
-  @override
-  Widget build(BuildContext context) => Looping(
-    duration: const Duration(seconds: 1),
-    builder: (_, value) => Opacity(
-      opacity: value < .5 ? 1 : 0,
-      child: Container(width: 2, height: 15, color: AppColors.secondary),
-    ),
-  );
-}
-
 /// The lines of the paper and its margin.
 class NoteRulesPainter extends CustomPainter {
   const NoteRulesPainter(this.lineHeight);
@@ -209,7 +187,7 @@ class NoteRulesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rule = Paint()..color = Colors.white.withValues(alpha: .09);
+    final rule = Paint()..color = AppColors.text.withValues(alpha: .09);
     for (var y = lineHeight; y < size.height; y += lineHeight) {
       canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), rule);
     }

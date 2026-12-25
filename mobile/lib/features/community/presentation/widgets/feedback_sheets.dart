@@ -168,7 +168,7 @@ class _FeedbackFormState extends State<_FeedbackForm> {
                 border: topic == _topic ? AppColors.primary : AppColors.border,
                 color: topic == _topic
                     ? AppColors.primaryTint
-                    : AppColors.surfaceDark,
+                    : AppColors.surface,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 8,

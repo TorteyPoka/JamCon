@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app/theme/app_spacing.dart';
+import 'motion.dart';
+import 'ambient_backdrop.dart';
 import 'responsive.dart';
 
 /// The frame of a screen: a fixed [header], a scrolling [child] and an
@@ -15,6 +17,7 @@ class AppPage extends StatelessWidget {
     this.maxWidth = AppBreakpoints.contentWidth,
     this.behindStatusBar = false,
     this.onRefresh,
+    this.ambient = false,
   });
 
   final Widget? header;
@@ -27,6 +30,9 @@ class AppPage extends StatelessWidget {
   final bool behindStatusBar;
   final RefreshCallback? onRefresh;
 
+  /// Shows the moving background, on the first page of a tab.
+  final bool ambient;
+
   @override
   Widget build(BuildContext context) {
     // The bottom bar, or the tab bar around this page, already covers it.
@@ -37,25 +43,31 @@ class AppPage extends StatelessWidget {
       padding: EdgeInsets.only(bottom: inset.toDouble()),
       child: ContentWidth(
         maxWidth: maxWidth,
-        child: Padding(padding: padding, child: child),
+        child: Padding(
+          padding: padding,
+          child: switch (child) {
+            final Column column => Reveal.column(column),
+            _ => child,
+          },
+        ),
       ),
     );
     if (onRefresh != null) {
       body = RefreshIndicator(onRefresh: onRefresh!, child: body);
     }
+    final page = SafeArea(
+      top: !behindStatusBar,
+      bottom: false,
+      child: Column(
+        children: [
+          if (header != null) ContentWidth(maxWidth: maxWidth, child: header!),
+          Expanded(child: body),
+        ],
+      ),
+    );
     return Scaffold(
       bottomNavigationBar: bottomBar,
-      body: SafeArea(
-        top: !behindStatusBar,
-        bottom: false,
-        child: Column(
-          children: [
-            if (header != null)
-              ContentWidth(maxWidth: maxWidth, child: header!),
-            Expanded(child: body),
-          ],
-        ),
-      ),
+      body: ambient ? AmbientBackdrop(height: 420, child: page) : page,
     );
   }
 }

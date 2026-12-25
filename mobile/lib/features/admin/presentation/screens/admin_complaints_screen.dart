@@ -85,10 +85,7 @@ class _AdminComplaintsScreenState extends State<AdminComplaintsScreen> {
                       ? 'You have not resolved a complaint yet.'
                       : 'No open complaints.',
                   textAlign: TextAlign.center,
-                  style: AppTypography.geist(
-                    14,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(14, color: AppColors.textMuted),
                 ),
               ),
             for (final (i, complaint) in shown.indexed)

@@ -1,29 +1,47 @@
 import 'dart:math';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 
+import '../app/theme/app_colors.dart';
 import '../app/theme/app_motion.dart';
+import '../app/theme/app_radius.dart';
 
-/// Fades and slides [child] in when it first appears. Items of a list pass
-/// their [index] to follow each other.
+/// Fades and slides [child] in when it first comes into view, also while
+/// scrolling. Items of a list pass their [index] to follow each other.
 class Reveal extends StatefulWidget {
   const Reveal({super.key, this.index = 0, required this.child});
 
   final int index;
   final Widget child;
 
+  /// Lets the parts of [column] appear one after another.
+  static Widget column(Column column) => Column(
+    mainAxisAlignment: column.mainAxisAlignment,
+    mainAxisSize: column.mainAxisSize,
+    crossAxisAlignment: column.crossAxisAlignment,
+    spacing: column.spacing,
+    children: [
+      for (final (i, part) in column.children.indexed)
+        switch (part) {
+          Reveal() || SizedBox(child: null) || Flexible() || Spacer() => part,
+          _ => Reveal(index: i, child: part),
+        },
+    ],
+  );
+
   @override
   State<Reveal> createState() => _RevealState();
 }
 
 class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
-  // Later items are off screen, so they need not wait longer and longer.
+  // A long list should not keep anyone waiting.
   late final Duration _delay = AppMotion.stagger * min(widget.index, 8);
   late final _controller = AnimationController(
     vsync: this,
     duration: _delay + AppMotion.slow,
   );
-  late final Animation<double> _shown = CurvedAnimation(
+  late final _shown = CurvedAnimation(
     parent: _controller,
     curve: Interval(
       _delay.inMilliseconds / _controller.duration!.inMilliseconds,
@@ -31,19 +49,47 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
       curve: AppMotion.curve,
     ),
   );
+  ScrollPosition? _scroll;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (AppMotion.reduced(context)) {
+      _stopWaiting();
       _controller.value = 1;
-    } else if (_controller.isDismissed) {
-      _controller.forward();
+      return;
     }
+    if (!_controller.isDismissed) return;
+    final scroll = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    if (scroll != _scroll) {
+      _stopWaiting();
+      _scroll = scroll?..addListener(_showInView);
+    }
+    // Where it is on the screen is known after the layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showInView());
+  }
+
+  void _stopWaiting() {
+    _scroll?.removeListener(_showInView);
+    _scroll = null;
+  }
+
+  void _showInView() {
+    if (!mounted || !_controller.isDismissed) return;
+    final box = context.findRenderObject();
+    final page = _scroll?.context.storageContext.findRenderObject();
+    if (box is RenderBox && page is RenderBox && box.hasSize && page.hasSize) {
+      final top = box.localToGlobal(Offset.zero, ancestor: page).dy;
+      if (top > page.size.height) return;
+    }
+    _stopWaiting();
+    _controller.forward();
   }
 
   @override
   void dispose() {
+    _stopWaiting();
+    _shown.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -51,10 +97,12 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => FadeTransition(
     opacity: _shown,
+    // Screen readers find what is further down without scrolling.
+    alwaysIncludeSemantics: true,
     child: AnimatedBuilder(
       animation: _shown,
       builder: (_, child) => Transform.translate(
-        offset: Offset(0, 24 * (1 - _shown.value)),
+        offset: Offset(0, AppMotion.slide * (1 - _shown.value)),
         child: child,
       ),
       child: widget.child,
@@ -86,14 +134,33 @@ class PopIn extends StatelessWidget {
   );
 }
 
-/// Presses in what is under the finger. [builder] gets the callback for the
-/// `onHighlightChanged` of its InkWell, so that a button inside of a card does
-/// not press the card too.
+/// How something answers to a mouse.
+enum Hover {
+  /// Buttons follow it a little.
+  magnet,
+
+  /// Cards rise.
+  lift,
+}
+
+/// Presses in what is under the finger, and moves with a mouse. [builder] gets
+/// the callback for the `onHighlightChanged` of its InkWell, so that a button
+/// inside of a card does not press the card too.
 class PressScale extends StatefulWidget {
-  const PressScale({super.key, required this.builder, this.scale = .97});
+  const PressScale({
+    super.key,
+    required this.builder,
+    this.scale = .97,
+    this.hover = Hover.magnet,
+    this.radius = AppRadius.md,
+  });
 
   final Widget Function(ValueChanged<bool> onHighlight) builder;
   final double scale;
+  final Hover hover;
+
+  /// The corners of the shadow of a risen card.
+  final double radius;
 
   @override
   State<PressScale> createState() => _PressScaleState();
@@ -101,16 +168,179 @@ class PressScale extends StatefulWidget {
 
 class _PressScaleState extends State<PressScale> {
   bool _pressed = false;
+  bool _hovered = false;
+  Offset _move = Offset.zero;
+
+  void _follow(PointerEvent event) {
+    final size = context.size;
+    if (event.kind != PointerDeviceKind.mouse || size == null) return;
+    if (widget.hover == Hover.lift) {
+      if (_hovered) return;
+      setState(() {
+        _hovered = true;
+        _move = const Offset(0, -AppMotion.lift);
+      });
+      return;
+    }
+    final from = event.localPosition - size.center(Offset.zero);
+    setState(
+      () => _move = Offset(
+        (from.dx / size.width * 2).clamp(-1, 1) * AppMotion.magnet,
+        (from.dy / size.height * 2).clamp(-1, 1) * AppMotion.magnet,
+      ),
+    );
+  }
+
+  void _leave(PointerEvent event) => setState(() {
+    _hovered = false;
+    _move = Offset.zero;
+  });
 
   @override
-  Widget build(BuildContext context) => AnimatedScale(
-    scale: _pressed ? widget.scale : 1,
-    duration: AppMotion.fast,
-    curve: AppMotion.curve,
-    child: widget.builder((pressed) {
-      if (mounted) setState(() => _pressed = pressed);
-    }),
+  Widget build(BuildContext context) {
+    final still = AppMotion.reduced(context);
+    final shadow = AppColors.primary.withValues(alpha: _hovered ? .25 : 0);
+    return MouseRegion(
+      onHover: still ? null : _follow,
+      onExit: _leave,
+      child: AnimatedContainer(
+        duration: AppMotion.of(context, AppMotion.fast),
+        curve: AppMotion.curve,
+        transform: Matrix4.translationValues(_move.dx, _move.dy, 0),
+        decoration: widget.hover == Hover.lift
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(widget.radius),
+                boxShadow: [
+                  BoxShadow(
+                    color: shadow,
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              )
+            : null,
+        child: AnimatedScale(
+          scale: _pressed && !still ? widget.scale : 1,
+          duration: AppMotion.of(context, AppMotion.fast),
+          curve: AppMotion.curve,
+          child: widget.builder((pressed) {
+            if (mounted) setState(() => _pressed = pressed);
+          }),
+        ),
+      ),
+    );
+  }
+}
+
+/// Turns one icon into the next when [state] changes.
+class MorphIcon extends StatelessWidget {
+  const MorphIcon({super.key, required this.state, required this.child});
+
+  final Object state;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: AppMotion.of(context, AppMotion.medium),
+    switchInCurve: AppMotion.bounce,
+    switchOutCurve: Curves.easeIn,
+    transitionBuilder: (child, animation) => ScaleTransition(
+      scale: animation,
+      child: RotationTransition(
+        turns: Tween(begin: -.2, end: 0.0).animate(animation),
+        child: child,
+      ),
+    ),
+    child: KeyedSubtree(key: ValueKey(state), child: child),
   );
+}
+
+/// An outline whose colours travel around [child].
+class AnimatedBorder extends StatefulWidget {
+  const AnimatedBorder({
+    super.key,
+    required this.radius,
+    this.width = 1.5,
+    required this.child,
+  });
+
+  final double radius;
+  final double width;
+  final Widget child;
+
+  @override
+  State<AnimatedBorder> createState() => _AnimatedBorderState();
+}
+
+class _AnimatedBorderState extends State<AnimatedBorder>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    AppMotion.reduced(context) ? _controller.stop() : _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      widget.child,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _BorderPainter(_controller, widget.radius, widget.width),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _BorderPainter extends CustomPainter {
+  _BorderPainter(this.turn, this.radius, this.width) : super(repaint: turn);
+
+  final Animation<double> turn;
+  final double radius;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        box.deflate(width / 2),
+        Radius.circular(radius - width / 2),
+      ),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..shader = SweepGradient(
+          colors: const [
+            AppColors.primary,
+            AppColors.brandPink,
+            AppColors.primaryBright,
+            AppColors.primary,
+          ],
+          transform: GradientRotation(turn.value * 2 * pi),
+        ).createShader(box),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BorderPainter old) =>
+      old.radius != radius || old.width != width;
 }
 
 /// Runs over and over, unless the phone is set to show less motion.
@@ -157,74 +387,7 @@ class _LoopingState extends State<Looping> with SingleTickerProviderStateMixin {
   );
 }
 
-/// Bars that move like a sound meter.
-class SoundBars extends StatelessWidget {
-  const SoundBars({super.key, this.color = Colors.white, this.height = 18});
-
-  final Color color;
-  final double height;
-
-  static const _phases = [0.0, .35, .7, .15];
-
-  @override
-  Widget build(BuildContext context) => Looping(
-    duration: const Duration(milliseconds: 1400),
-    builder: (_, value) => SizedBox(
-      height: height,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 2.5,
-        children: [
-          for (final phase in _phases)
-            Container(
-              width: 3,
-              height: height * (.6 + .4 * sin((value + phase) * 2 * pi)).abs(),
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// A dot with rings that spread from it.
-class PulseDot extends StatelessWidget {
-  const PulseDot({super.key, required this.color, this.size = 8});
-
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Looping(
-    duration: const Duration(milliseconds: 1600),
-    builder: (_, value) => SizedBox.square(
-      dimension: size * 2,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: size * (1 + value),
-            height: size * (1 + value),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withValues(alpha: .45 * (1 - value)),
-            ),
-          ),
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// Fades and lifts the tab that was just opened.
+/// Fades in the tab that was just opened.
 class TabTransition extends StatefulWidget {
   const TabTransition({super.key, required this.index, required this.child});
 
@@ -242,39 +405,24 @@ class _TabTransitionState extends State<TabTransition>
     duration: AppMotion.medium,
     value: 1,
   );
-  late final _shown = CurvedAnimation(
-    parent: _controller,
-    curve: AppMotion.curve,
-  );
-  double _from = 0;
 
   @override
   void didUpdateWidget(TabTransition old) {
     super.didUpdateWidget(old);
-    if (old.index == widget.index || AppMotion.reduced(context)) return;
-    _from = widget.index > old.index ? 24 : -24;
-    _controller.forward(from: 0);
+    if (old.index != widget.index && !AppMotion.reduced(context)) {
+      _controller.forward(from: 0);
+    }
   }
 
   @override
   void dispose() {
-    _shown.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: _shown,
-    child: AnimatedBuilder(
-      animation: _shown,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(_from * (1 - _shown.value), 0),
-        child: child,
-      ),
-      child: widget.child,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: _controller, child: widget.child);
 }
 
 /// Lets the photo of a card grow into the photo of the page it opens. The same

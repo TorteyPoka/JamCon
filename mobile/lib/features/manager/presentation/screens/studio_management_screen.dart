@@ -249,12 +249,12 @@ class _Cover extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final (label, color) = studio.approval == StudioApproval.rejected
-        ? ('● NOT APPROVED', AppColors.danger)
+        ? ('● NOT APPROVED', AppPalette.dark.danger)
         : !studio.approved
-        ? ('● WAITING FOR APPROVAL', AppColors.secondary)
+        ? ('● WAITING FOR APPROVAL', AppPalette.dark.secondary)
         : studio.online
-        ? ('● ONLINE', AppColors.success)
-        : ('● OFFLINE', AppColors.textSecondaryDark);
+        ? ('● ONLINE', AppPalette.dark.success)
+        : ('● OFFLINE', AppPalette.dark.textMuted);
     return SizedBox(
       height: 160 + top,
       width: double.infinity,
@@ -319,7 +319,7 @@ class _Heading extends StatelessWidget {
             ),
           ),
           if (studio.rating > 0) ...[
-            const AppIcon('star', size: 14, color: AppColors.warning),
+            AppIcon('star', size: 14, color: AppColors.warning),
             const SizedBox(width: 4),
             Text(
               '${studio.rating}',
@@ -331,7 +331,7 @@ class _Heading extends StatelessWidget {
       const SizedBox(height: 6),
       Text(
         studio.location,
-        style: AppTypography.geist(13, color: AppColors.textSecondaryDark),
+        style: AppTypography.geist(13, color: AppColors.textMuted),
       ),
       const SizedBox(height: 6),
       SurfaceCard(
@@ -404,17 +404,17 @@ class _Photos extends StatelessWidget {
               child: DashedBorder(
                 radius: AppRadius.sm,
                 child: SurfaceCard(
-                  border: null,
+                  outlined: false,
                   radius: AppRadius.sm,
                   padding: EdgeInsets.zero,
                   onTap: onAdd,
-                  child: const SizedBox.square(
+                  child: SizedBox.square(
                     dimension: 70,
                     child: Center(
                       child: AppIcon(
                         'plus',
                         size: 18,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ),
@@ -481,10 +481,7 @@ class _PriceAndDescription extends StatelessWidget {
               children: [
                 Text(
                   'Default Pricing',
-                  style: AppTypography.geist(
-                    12,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(12, color: AppColors.textMuted),
                 ),
                 Text(
                   '${Format.taka(studio.ratePerHour)}/hr',
@@ -517,7 +514,7 @@ class _PriceAndDescription extends StatelessWidget {
           style: AppTypography.geist(
             12,
             height: 1.5,
-            color: AppColors.textSecondaryDark,
+            color: AppColors.textMuted,
           ),
         ),
       ],
@@ -546,9 +543,7 @@ class _Facilities extends StatelessWidget {
                   entry.key,
                   style: AppTypography.geist(
                     13,
-                    color: entry.value
-                        ? Colors.white
-                        : AppColors.textSecondaryDark,
+                    color: entry.value ? AppColors.text : AppColors.textMuted,
                   ),
                 ),
               ),

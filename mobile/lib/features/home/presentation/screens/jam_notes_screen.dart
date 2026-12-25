@@ -60,7 +60,7 @@ class JamNotesScreen extends StatelessWidget {
                                 'Each studio you book gets its own page here.',
                                 style: AppTypography.geist(
                                   13,
-                                  color: AppColors.textSecondaryDark,
+                                  color: AppColors.textMuted,
                                 ),
                               ),
                             for (final booking in sessions)

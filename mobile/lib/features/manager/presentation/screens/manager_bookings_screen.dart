@@ -103,7 +103,7 @@ class _ManagerBookingsScreenState extends State<ManagerBookingsScreen> {
                 icon: AppIcon(
                   'sliders_horizontal',
                   size: 16,
-                  color: _room == null ? Colors.white : AppColors.primary,
+                  color: _room == null ? AppColors.text : AppColors.primary,
                 ),
                 onPressed: () => _filter(all),
               ),
@@ -204,7 +204,7 @@ class _JamCard extends StatelessWidget {
                       booking.roomAndSession,
                       style: AppTypography.geist(
                         12,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ],
@@ -226,16 +226,13 @@ class _JamCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${_day(booking.day)} · ${booking.slot.range}',
-                  style: AppTypography.geist(
-                    12,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(12, color: AppColors.textMuted),
                 ),
               ),
               StatusBadge(
                 booking.reference,
-                color: Colors.white,
-                fill: const Color(0x0DFFFFFF),
+                color: AppColors.text,
+                fill: AppColors.text.withAlpha(0x0D),
                 fontSize: 11,
                 weight: FontWeight.w700,
               ),
@@ -271,7 +268,7 @@ class _Empty extends StatelessWidget {
                 ManagerBookingsTab.active => 'No active jams.',
                 ManagerBookingsTab.past => 'No past bookings yet.',
               },
-        style: AppTypography.geist(14, color: AppColors.textSecondaryDark),
+        style: AppTypography.geist(14, color: AppColors.textMuted),
       ),
     ),
   );

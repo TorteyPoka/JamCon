@@ -51,6 +51,7 @@ class ManagerProfileScreen extends StatelessWidget {
       final earnings = db.revenue(studio.id, RevenuePeriod.allTime).total;
 
       return AppPage(
+        ambient: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -71,10 +72,7 @@ class ManagerProfileScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Studio Manager · ${studio.name}',
-                  style: AppTypography.geist(
-                    12,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(12, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -97,7 +95,7 @@ class ManagerProfileScreen extends StatelessWidget {
                 _stat(
                   studio.rating > 0 ? '${studio.rating} ★' : '–',
                   'Avg Rating',
-                  Colors.white,
+                  AppColors.text,
                 ),
               ],
             ),
@@ -126,6 +124,11 @@ class ManagerProfileScreen extends StatelessWidget {
                       PreferencesService.cancellations,
                     ],
                   ),
+                ),
+                (
+                  'sliders_horizontal',
+                  'Appearance',
+                  () => showAppearanceSheet(context),
                 ),
                 (
                   'help_circle',
@@ -169,7 +172,7 @@ class ManagerProfileScreen extends StatelessWidget {
   static Widget _stat(String value, String label, Color color) => Expanded(
     child: SurfaceCard(
       radius: AppRadius.sm,
-      border: null,
+      outlined: false,
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,10 +191,7 @@ class ManagerProfileScreen extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               label,
-              style: AppTypography.geist(
-                11,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(11, color: AppColors.textMuted),
             ),
           ),
         ],
@@ -235,7 +235,7 @@ class _Menu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.surfaceDark,
+    color: AppColors.surface,
     borderRadius: BorderRadius.circular(AppRadius.sm),
     clipBehavior: Clip.antiAlias,
     child: Column(
@@ -254,11 +254,7 @@ class _Menu extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        AppIcon(
-                          icon,
-                          size: 16,
-                          color: AppColors.textSecondaryDark,
-                        ),
+                        AppIcon(icon, size: 16, color: AppColors.textMuted),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -269,10 +265,10 @@ class _Menu extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const AppIcon(
+                        AppIcon(
                           'chevron_right',
                           size: 14,
-                          color: AppColors.textSecondaryDark,
+                          color: AppColors.textMuted,
                         ),
                       ],
                     ),

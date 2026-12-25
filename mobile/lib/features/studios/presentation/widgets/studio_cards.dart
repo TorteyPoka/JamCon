@@ -71,10 +71,7 @@ class StudioCard extends StatelessWidget {
                     studio.location,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.geist(
-                      12,
-                      color: AppColors.textSecondaryDark,
-                    ),
+                    style: AppTypography.geist(12, color: AppColors.textMuted),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -141,7 +138,7 @@ class StudioGridCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.geist(
                           11,
-                          color: AppColors.textSecondaryDark,
+                          color: AppColors.textMuted,
                         ),
                       ),
                     ),
@@ -169,45 +166,47 @@ class StudioRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SurfaceCard(
-    radius: AppRadius.sm,
-    padding: const EdgeInsets.all(8),
-    onTap: onTap,
-    child: Row(
-      spacing: 12,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.xs),
-          child: AppImage(studio.image, width: 60, height: 60),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
-            children: [
-              Text(studio.name, style: AppTypography.sora(14)),
-              Text(
-                studio.location,
-                style: AppTypography.geist(
-                  12,
-                  color: AppColors.textSecondaryDark,
+  Widget build(BuildContext context) => StudioPhotoHero(
+    builder: (wrap, fly) => SurfaceCard(
+      radius: AppRadius.sm,
+      padding: const EdgeInsets.all(8),
+      onTap: () {
+        fly();
+        onTap();
+      },
+      child: Row(
+        spacing: 12,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+            child: wrap(AppImage(studio.image, width: 60, height: 60)),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(studio.name, style: AppTypography.sora(14)),
+                Text(
+                  studio.location,
+                  style: AppTypography.geist(12, color: AppColors.textMuted),
                 ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 4,
+            children: [
+              Text(
+                _hourly(studio),
+                style: AppTypography.sora(13, color: AppColors.secondary),
               ),
+              RatingLabel(studio.rating),
             ],
           ),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: 4,
-          children: [
-            Text(
-              _hourly(studio),
-              style: AppTypography.sora(13, color: AppColors.secondary),
-            ),
-            RatingLabel(studio.rating),
-          ],
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

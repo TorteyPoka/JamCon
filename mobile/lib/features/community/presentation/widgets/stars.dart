@@ -49,7 +49,7 @@ class StarPicker extends StatelessWidget {
           color: AppColors.warning,
           icon: AnimatedScale(
             scale: i <= rating ? 1.12 : 1,
-            duration: AppMotion.medium,
+            duration: AppMotion.of(context, AppMotion.medium),
             curve: AppMotion.bounce,
             child: Icon(_icon(i <= rating)),
           ),

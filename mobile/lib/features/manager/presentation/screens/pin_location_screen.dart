@@ -76,10 +76,7 @@ class _PinLocationScreenState extends State<PinLocationScreen> {
             child: Text(
               'Move the map until the pin is on your entrance.',
               textAlign: TextAlign.center,
-              style: AppTypography.geist(
-                13,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(13, color: AppColors.textMuted),
             ),
           ),
           Expanded(

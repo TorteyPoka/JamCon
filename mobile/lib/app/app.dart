@@ -8,10 +8,11 @@ import '../models/app_user.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../services/push_service.dart';
+import '../widgets/toast.dart';
 import 'router/app_paths.dart';
 import 'router/app_router.dart';
 import 'theme/app_colors.dart';
-import 'theme/app_theme.dart';
+import 'theme/theme_scope.dart';
 
 class JamConApp extends StatefulWidget {
   const JamConApp({super.key, this.router});
@@ -46,9 +47,10 @@ class _JamConAppState extends State<JamConApp> {
     super.dispose();
   }
 
-  void _showProblem(String text) => _messenger.currentState
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  void _showProblem(String text) {
+    final messenger = _messenger.currentState;
+    if (messenger != null) showToast(messenger, text, kind: ToastKind.error);
+  }
 
   /// The user came back through a password reset link.
   Future<void> _askNewPassword() async {
@@ -85,21 +87,24 @@ class _JamConAppState extends State<JamConApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: AppConstants.appName,
-      debugShowCheckedModeBanner: false,
-      scaffoldMessengerKey: _messenger,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      // The design only has a dark version.
-      themeMode: ThemeMode.dark,
-      routerConfig: _router,
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light.copyWith(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: AppColors.backgroundDark,
+    return ThemeScope(
+      builder: (context, theme) => MaterialApp.router(
+        title: AppConstants.appName,
+        debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: _messenger,
+        theme: theme,
+        routerConfig: _router,
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value:
+              (AppColors.isDark
+                      ? SystemUiOverlayStyle.light
+                      : SystemUiOverlayStyle.dark)
+                  .copyWith(
+                    statusBarColor: Colors.transparent,
+                    systemNavigationBarColor: AppColors.background,
+                  ),
+          child: child!,
         ),
-        child: child!,
       ),
     );
   }

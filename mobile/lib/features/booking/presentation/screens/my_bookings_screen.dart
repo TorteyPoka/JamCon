@@ -131,7 +131,7 @@ class _BookingCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.geist(
                           12,
-                          color: AppColors.textSecondaryDark,
+                          color: AppColors.textMuted,
                         ),
                       ),
                     ],
@@ -166,7 +166,7 @@ class _BookingCard extends StatelessWidget {
   Widget _price(Studio? studio) => switch (booking.status) {
     BookingStatus.rejected || BookingStatus.cancelled => Text(
       'Refunded',
-      style: AppTypography.geist(13, color: AppColors.textSecondaryDark),
+      style: AppTypography.geist(13, color: AppColors.textMuted),
     ),
     BookingStatus.pending when studio != null => Text(
       '${Format.taka(studio.ratePerHour)}/hr',
@@ -192,7 +192,7 @@ class _Empty extends StatelessWidget {
       children: [
         Text(
           showPast ? 'No past jams yet.' : 'No upcoming bookings.',
-          style: AppTypography.geist(14, color: AppColors.textSecondaryDark),
+          style: AppTypography.geist(14, color: AppColors.textMuted),
         ),
         SizedBox(
           width: 200,

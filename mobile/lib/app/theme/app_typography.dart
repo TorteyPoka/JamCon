@@ -30,22 +30,22 @@ abstract final class AppTypography {
   static TextStyle sora(
     double size, {
     FontWeight weight = FontWeight.w700,
-    Color color = AppColors.textPrimaryDark,
+    Color? color,
     double? height,
-  }) => _style('Sora', 1.26, size, weight, color, height);
+  }) => _style('Sora', 1.26, size, weight, color ?? AppColors.text, height);
 
   static TextStyle geist(
     double size, {
     FontWeight weight = FontWeight.w400,
-    Color color = AppColors.textPrimaryDark,
+    Color? color,
     double? height,
-  }) => _style('Geist', 1.3, size, weight, color, height);
+  }) => _style('Geist', 1.3, size, weight, color ?? AppColors.text, height);
 
   static TextStyle inter(
     double size, {
     FontWeight weight = FontWeight.w800,
-    Color color = AppColors.textPrimaryDark,
-  }) => _style('Inter', 1.21, size, weight, color, null);
+    Color? color,
+  }) => _style('Inter', 1.21, size, weight, color ?? AppColors.text, null);
 
   /// Material 3 "label large".
   static const materialLabel = TextStyle(
@@ -57,9 +57,9 @@ abstract final class AppTypography {
     color: Colors.white,
   );
 
-  static final headlineLarge = sora(32, weight: FontWeight.w800);
-  static final headlineMedium = sora(24);
-  static final headlineSmall = sora(20);
-  static final bodyLarge = geist(16);
-  static final bodyMedium = geist(14);
+  static TextStyle get headlineLarge => sora(32, weight: FontWeight.w800);
+  static TextStyle get headlineMedium => sora(24);
+  static TextStyle get headlineSmall => sora(20);
+  static TextStyle get bodyLarge => geist(16);
+  static TextStyle get bodyMedium => geist(14);
 }

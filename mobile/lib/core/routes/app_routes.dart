@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../models/studio.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/artist/artist_home_screen.dart';

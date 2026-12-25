@@ -49,7 +49,7 @@ class ComplaintsScreen extends StatelessWidget {
                 style: AppTypography.geist(
                   13,
                   height: 1.5,
-                  color: AppColors.textSecondaryDark,
+                  color: AppColors.textMuted,
                 ),
               ),
             for (final (i, complaint) in complaints.indexed)

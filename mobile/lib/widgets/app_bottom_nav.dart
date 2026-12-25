@@ -26,12 +26,12 @@ class AppBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final inset = MediaQuery.viewPaddingOf(context).bottom;
     return ColoredBox(
-      color: AppColors.backgroundDark,
+      color: AppColors.background,
       child: Padding(
         padding: EdgeInsets.only(bottom: inset),
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.surfaceDark,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
             border: Border(top: BorderSide(color: AppColors.border)),
           ),
           child: ContentWidth(
@@ -41,7 +41,7 @@ class AppBottomNav extends StatelessWidget {
                 // Slides to the open tab.
                 Positioned.fill(
                   child: AnimatedAlign(
-                    duration: AppMotion.medium,
+                    duration: AppMotion.of(context, AppMotion.medium),
                     curve: AppMotion.curve,
                     alignment: Alignment(
                       items.length < 2
@@ -86,14 +86,17 @@ class AppBottomNav extends StatelessWidget {
                                 children: [
                                   AnimatedScale(
                                     scale: i == selected ? 1.1 : 1,
-                                    duration: AppMotion.medium,
+                                    duration: AppMotion.of(
+                                      context,
+                                      AppMotion.medium,
+                                    ),
                                     curve: AppMotion.bounce,
                                     child: AppIcon(
                                       icon,
                                       size: 20,
                                       color: i == selected
-                                          ? Colors.white
-                                          : AppColors.textSecondaryDark,
+                                          ? AppColors.text
+                                          : AppColors.textMuted,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -105,8 +108,8 @@ class AppBottomNav extends StatelessWidget {
                                           ? FontWeight.w600
                                           : FontWeight.w400,
                                       color: i == selected
-                                          ? Colors.white
-                                          : AppColors.textSecondaryDark,
+                                          ? AppColors.text
+                                          : AppColors.textMuted,
                                     ),
                                   ),
                                 ],

@@ -16,9 +16,9 @@ class NotebookHeader extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     height: 51,
     child: DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2B1650), AppColors.backgroundDark],
+          colors: [AppColors.accentSurface, AppColors.background],
         ),
       ),
       child: CustomPaint(
@@ -30,7 +30,7 @@ class NotebookHeader extends StatelessWidget {
               top: 9,
               child: AppBackButton(
                 color: AppColors.primary,
-                border: null,
+                outlined: false,
                 onPressed: onBack,
               ),
             ),
@@ -43,7 +43,7 @@ class NotebookHeader extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.sora(20, color: Colors.white),
+                style: AppTypography.sora(20, color: AppColors.text),
               ),
             ),
           ],

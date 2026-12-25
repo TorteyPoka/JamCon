@@ -6,23 +6,40 @@ abstract final class AppMotion {
   static const medium = Duration(milliseconds: 280);
   static const slow = Duration(milliseconds: 420);
 
+  /// For moments that deserve attention, such as a confirmed booking.
+  static const celebrate = Duration(milliseconds: 700);
+
+  /// Backgrounds, which should hardly be noticed.
+  static const ambient = Duration(seconds: 24);
+
   /// Between one list item and the next.
   static const stagger = Duration(milliseconds: 45);
 
   static const curve = Curves.easeOutCubic;
   static const bounce = Curves.easeOutBack;
 
+  /// How far things slide in, and how far a button follows the mouse.
+  static const slide = 16.0;
+  static const magnet = 4.0;
+
+  /// How far a card rises under the mouse.
+  static const lift = 4.0;
+
   /// Phones can be set to show less motion.
   static bool reduced(BuildContext context) =>
       MediaQuery.disableAnimationsOf(context);
+
+  /// [duration], or nothing on such a phone.
+  static Duration of(BuildContext context, Duration duration) =>
+      reduced(context) ? Duration.zero : duration;
 }
 
-/// The new page slides in and fades over the old one, which moves back a bit.
+/// The new page fades in over the old one.
 class JamPageTransitionsBuilder extends PageTransitionsBuilder {
   const JamPageTransitionsBuilder();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 340);
+  Duration get transitionDuration => AppMotion.medium;
 
   @override
   Widget buildTransitions<T>(
@@ -31,30 +48,10 @@ class JamPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) {
-    if (AppMotion.reduced(context)) return child;
-    final enter = CurvedAnimation(
-      parent: animation,
-      curve: AppMotion.curve,
-      reverseCurve: Curves.easeInCubic,
-    );
-    final leave = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: AppMotion.curve,
-      reverseCurve: Curves.easeInCubic,
-    );
-    return ScaleTransition(
-      scale: Tween(begin: 1.0, end: .95).animate(leave),
-      child: FadeTransition(
-        opacity: enter,
-        child: SlideTransition(
-          position: Tween(
-            begin: const Offset(.12, 0),
-            end: Offset.zero,
-          ).animate(enter),
+  ) => AppMotion.reduced(context)
+      ? child
+      : FadeTransition(
+          opacity: animation.drive(CurveTween(curve: Curves.easeInOut)),
           child: child,
-        ),
-      ),
-    );
-  }
+        );
 }

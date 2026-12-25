@@ -10,6 +10,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/expandable.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_page.dart';
@@ -224,10 +225,10 @@ class _StudioListScreenState extends State<StudioListScreen> {
                       hint: 'Discover studios...',
                       height: 44,
                       horizontalPadding: 14,
-                      prefix: const AppIcon(
+                      prefix: AppIcon(
                         'search',
                         size: 18,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                       textInputAction: TextInputAction.search,
                       onChanged: (_) => setState(() {}),
@@ -269,7 +270,7 @@ class _StudioListScreenState extends State<StudioListScreen> {
                       _refreshing ? 'Refreshing...' : 'Pull to refresh',
                       style: AppTypography.geist(
                         11,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ],
@@ -325,11 +326,7 @@ class _FilterChip extends StatelessWidget {
         spacing: 6,
         children: [
           Text(label, style: AppTypography.geist(12, weight: FontWeight.w500)),
-          const AppIcon(
-            'arrow_down',
-            size: 10,
-            color: AppColors.textSecondaryDark,
-          ),
+          Chevron(open: active),
         ],
       ),
     ),
@@ -349,7 +346,7 @@ class _NoResults extends StatelessWidget {
       children: [
         Text(
           'No studios match your search.',
-          style: AppTypography.geist(14, color: AppColors.textSecondaryDark),
+          style: AppTypography.geist(14, color: AppColors.textMuted),
         ),
         SizedBox(
           width: 180,

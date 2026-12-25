@@ -214,11 +214,7 @@ class AdminStudioScreen extends StatelessWidget {
       Text(title, style: AppTypography.sora(14)),
       Text(
         text.isEmpty ? 'Not filled in' : text,
-        style: AppTypography.geist(
-          13,
-          height: 1.5,
-          color: AppColors.textSecondaryDark,
-        ),
+        style: AppTypography.geist(13, height: 1.5, color: AppColors.textMuted),
       ),
     ],
   );

@@ -16,6 +16,8 @@ import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
 import '../../../community/presentation/widgets/feedback_sheets.dart';
 import '../../../community/presentation/widgets/stars.dart';
+import '../../../../widgets/expandable.dart';
+import '../../../../widgets/progress_motion.dart';
 import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
@@ -42,9 +44,21 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    DatabaseService.instance
-        .loadShifts(widget.studioID, AppClock.today)
-        .catchError((Object e) => debugPrint('Loading shifts failed: $e'));
+    _loadShifts();
+  }
+
+  bool _loading = true;
+
+  Future<void> _loadShifts() async {
+    try {
+      await DatabaseService.instance.loadShifts(
+        widget.studioID,
+        AppClock.today,
+      );
+    } catch (e) {
+      debugPrint('Loading shifts failed: $e');
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   @override
@@ -90,7 +104,16 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       title: 'Facilities',
                       child: _Facilities(labels: studio.facilityLabels),
                     ),
-                    _TodaysShifts(studio: studio, onBook: book),
+                    _TodaysShifts(
+                      studio: studio,
+                      onBook: book,
+                      loading:
+                          _loading &&
+                          !DatabaseService.instance.shiftsLoaded(
+                            studio.id,
+                            AppClock.today,
+                          ),
+                    ),
                     _Section(
                       title: 'Where are We Located?',
                       child: Column(
@@ -249,21 +272,21 @@ class _HeroState extends State<_Hero> {
               children: [
                 AppBackButton(
                   color: AppColors.overlayButton,
-                  border: null,
+                  outlined: false,
                   onPressed: () => context.popOr(AppPaths.studios),
                 ),
                 CircleIconButton(
                   tooltip: saved ? 'Remove bookmark' : 'Bookmark',
                   color: AppColors.overlayButton,
-                  icon: AnimatedScale(
-                    scale: saved ? 1.25 : 1,
-                    duration: AppMotion.medium,
-                    curve: AppMotion.bounce,
-                    child: AppIcon(
-                      'bookmark',
-                      size: 16,
-                      color: saved ? AppColors.secondary : Colors.white,
-                    ),
+                  icon: MorphIcon(
+                    state: saved,
+                    child: saved
+                        ? const Icon(
+                            Icons.bookmark_rounded,
+                            size: 20,
+                            color: AppColors.brandPink,
+                          )
+                        : const AppIcon('bookmark', size: 16),
                   ),
                   onPressed: () {
                     DatabaseService.instance.toggleBookmark(studio.id);
@@ -287,7 +310,7 @@ class _HeroState extends State<_Hero> {
                 children: [
                   for (var i = 0; i < studio.heroImages.length; i++)
                     AnimatedContainer(
-                      duration: AppMotion.medium,
+                      duration: AppMotion.of(context, AppMotion.medium),
                       curve: AppMotion.curve,
                       width: i == _page ? 16 : 4,
                       height: 4,
@@ -314,7 +337,7 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppTypography.geist(12, color: AppColors.textSecondaryDark);
+    final muted = AppTypography.geist(12, color: AppColors.textMuted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
@@ -336,7 +359,7 @@ class _Title extends StatelessWidget {
             Row(
               spacing: 4,
               children: [
-                const AppIcon('star', size: 14, color: AppColors.warning),
+                AppIcon('star', size: 14, color: AppColors.warning),
                 Text(
                   studio.rating > 0 ? '${studio.rating}' : 'New',
                   style: AppTypography.geist(12, weight: FontWeight.w700),
@@ -345,11 +368,11 @@ class _Title extends StatelessWidget {
                   Text('(${studio.reviewCount} Reviews)', style: muted),
               ],
             ),
-            const SizedBox.square(
+            SizedBox.square(
               dimension: 4,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.textSecondaryDark,
+                  color: AppColors.textMuted,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -400,7 +423,13 @@ class _Facilities extends StatelessWidget {
 }
 
 class _TodaysShifts extends StatelessWidget {
-  const _TodaysShifts({required this.studio, required this.onBook});
+  const _TodaysShifts({
+    required this.studio,
+    required this.onBook,
+    required this.loading,
+  });
+
+  final bool loading;
 
   final Studio studio;
   final void Function([StudioShift?]) onBook;
@@ -431,14 +460,25 @@ class _TodaysShifts extends StatelessWidget {
             right: -16,
             top: 46,
             height: 50,
-            child: open.isEmpty
+            child: loading
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Skeleton(width: 110, height: 50),
+                        Skeleton(width: 110, height: 50),
+                      ],
+                    ),
+                  )
+                : open.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: Text(
                       'No shifts left today. Pick another day in the calendar.',
                       style: AppTypography.geist(
                         12,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   )
@@ -464,7 +504,7 @@ class _TodaysShifts extends StatelessWidget {
                                     Format.hour(shift.startHour),
                                     style: AppTypography.geist(
                                       10,
-                                      color: AppColors.textSecondaryDark,
+                                      color: AppColors.textMuted,
                                     ),
                                   ),
                                   Text(
@@ -511,7 +551,7 @@ class _CalendarButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 4,
             children: [
-              AppIcon('calendar_filled', size: 20),
+              AppIcon('calendar_filled', size: 20, color: Colors.white),
               Text('Calender', style: AppTypography.materialLabel),
             ],
           ),
@@ -529,7 +569,7 @@ class _ReviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SurfaceCard(
     radius: AppRadius.sm,
-    border: null,
+    outlined: false,
     padding: const EdgeInsets.all(10),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -546,18 +586,15 @@ class _ReviewCard extends StatelessWidget {
             ),
             Text(
               review.when,
-              style: AppTypography.geist(
-                10,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(10, color: AppColors.textMuted),
             ),
           ],
         ),
         Stars(review.rating, size: 12),
         if (review.text.isNotEmpty)
-          Text(
+          ExpandableText(
             review.text,
-            style: AppTypography.geist(11, color: AppColors.textSecondaryDark),
+            style: AppTypography.geist(11, color: AppColors.textMuted),
           ),
       ],
     ),

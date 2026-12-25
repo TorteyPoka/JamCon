@@ -41,6 +41,7 @@ class _AdminStudiosScreenState extends State<AdminStudiosScreen> {
       ];
       final studios = of(_shown);
       return AppPage(
+        ambient: true,
         onRefresh: AuthService.instance.refresh,
         header: Column(
           children: [
@@ -70,10 +71,7 @@ class _AdminStudiosScreenState extends State<AdminStudiosScreen> {
                 child: Text(
                   _tabs[_shown]!.$2,
                   textAlign: TextAlign.center,
-                  style: AppTypography.geist(
-                    14,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(14, color: AppColors.textMuted),
                 ),
               ),
             for (final (i, studio) in studios.indexed)

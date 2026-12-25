@@ -6,8 +6,10 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/photo_picker.dart';
 import '../../../../models/app_user.dart';
+import '../../../../services/appearance_service.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/preferences_service.dart';
+import '../../../../widgets/expandable.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
@@ -142,24 +144,21 @@ Future<void> showHelpSheet(
   context,
   title: 'Help & Support',
   builder: (_) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 16,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
     children: [
-      for (final (question, answer) in entries)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Text(question, style: AppTypography.sora(13)),
-            Text(
-              answer,
-              style: AppTypography.geist(
-                12,
-                height: 1.5,
-                color: AppColors.textSecondaryDark,
-              ),
+      for (final (i, (question, answer)) in entries.indexed)
+        ExpandableCard(
+          title: question,
+          open: i == 0,
+          body: Text(
+            answer,
+            style: AppTypography.geist(
+              12,
+              height: 1.5,
+              color: AppColors.textMuted,
             ),
-          ],
+          ),
         ),
     ],
   ),
@@ -215,10 +214,12 @@ class EditableAvatar extends StatelessWidget {
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                   border: badgeOutlined
-                      ? Border.all(color: AppColors.backgroundDark, width: 2)
+                      ? Border.all(color: AppColors.background, width: 2)
                       : null,
                 ),
-                child: Center(child: AppIcon(badgeIcon, size: 12)),
+                child: Center(
+                  child: AppIcon(badgeIcon, size: 12, color: Colors.white),
+                ),
               ),
             ),
           ],
@@ -226,4 +227,19 @@ class EditableAvatar extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Dark, light, or as the phone is set.
+Future<void> showAppearanceSheet(BuildContext context) async {
+  final appearance = AppearanceService.instance;
+  final picked = await pickOptionSheet(
+    context,
+    title: 'Appearance',
+    selected: appearance.value,
+    options: [
+      for (final MapEntry(:key, :value) in AppearanceService.labels.entries)
+        (key, value),
+    ],
+  );
+  if (picked != null) await appearance.choose(picked);
 }

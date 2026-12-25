@@ -149,7 +149,7 @@ class _NoteScreenState extends State<NoteScreen> {
                   hintStyle: AppTypography.sora(
                     15,
                     weight: FontWeight.w500,
-                    color: AppColors.textSecondaryDark,
+                    color: AppColors.textMuted,
                   ),
                 ),
                 onChanged: (_) => _changed(),
