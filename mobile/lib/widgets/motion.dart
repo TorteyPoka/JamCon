@@ -150,7 +150,7 @@ class PressScale extends StatefulWidget {
   const PressScale({
     super.key,
     required this.builder,
-    this.scale = .97,
+    this.scale = .95,
     this.hover = Hover.magnet,
     this.radius = AppRadius.md,
   });
@@ -387,7 +387,7 @@ class _LoopingState extends State<Looping> with SingleTickerProviderStateMixin {
   );
 }
 
-/// Fades in the tab that was just opened.
+/// Fades in the tab that was just opened while it rises into place.
 class TabTransition extends StatefulWidget {
   const TabTransition({super.key, required this.index, required this.child});
 
@@ -421,21 +421,40 @@ class _TabTransitionState extends State<TabTransition>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      FadeTransition(opacity: _controller, child: widget.child);
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _controller,
+    child: AnimatedBuilder(
+      animation: _controller,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(
+          0,
+          AppMotion.slide * (1 - AppMotion.curve.transform(_controller.value)),
+        ),
+        child: child,
+      ),
+      child: widget.child,
+    ),
+  );
 }
 
 /// Lets the photo of a card grow into the photo of the page it opens. The same
 /// studio can be on several cards, so only the tapped one flies.
 class StudioPhotoHero extends StatefulWidget {
-  const StudioPhotoHero({super.key, required this.builder});
+  const StudioPhotoHero({
+    super.key,
+    required this.photo,
+    required this.builder,
+  });
+
+  /// Stands in on the next page until the larger photo has loaded.
+  final String photo;
 
   /// Call [fly] when the card is tapped.
   final Widget Function(Widget Function(Widget photo) wrap, VoidCallback fly)
   builder;
 
   /// The card that was tapped last.
-  static Object? tapped;
+  static ({Object tag, String photo})? tapped;
 
   @override
   State<StudioPhotoHero> createState() => _StudioPhotoHeroState();
@@ -447,6 +466,6 @@ class _StudioPhotoHeroState extends State<StudioPhotoHero> {
   @override
   Widget build(BuildContext context) => widget.builder(
     (photo) => Hero(tag: _tag, child: photo),
-    () => StudioPhotoHero.tapped = _tag,
+    () => StudioPhotoHero.tapped = (tag: _tag, photo: widget.photo),
   );
 }

@@ -20,6 +20,9 @@ final _db = DatabaseService.instance;
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
+  // What just came into view rises into place first.
+  await settle(tester);
+  await tester.ensureVisible(finder);
   await tester.pump();
   await tester.tap(finder);
   await settle(tester);

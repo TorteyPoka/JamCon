@@ -257,7 +257,10 @@ class _HeroState extends State<_Hero> {
               children: [
                 for (final (i, image) in studio.heroImages.indexed)
                   if (i == 0 && _photo != null)
-                    Hero(tag: _photo, child: AppImage(image))
+                    Hero(
+                      tag: _photo.tag,
+                      child: AppImage(image, preview: _photo.photo),
+                    )
                   else
                     AppImage(image),
               ],

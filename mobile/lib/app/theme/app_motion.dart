@@ -3,23 +3,24 @@ import 'package:flutter/material.dart';
 /// How things move in the app.
 abstract final class AppMotion {
   static const fast = Duration(milliseconds: 140);
-  static const medium = Duration(milliseconds: 280);
-  static const slow = Duration(milliseconds: 420);
+  static const medium = Duration(milliseconds: 320);
+  static const slow = Duration(milliseconds: 500);
 
   /// For moments that deserve attention, such as a confirmed booking.
   static const celebrate = Duration(milliseconds: 700);
 
   /// Backgrounds, which should hardly be noticed.
-  static const ambient = Duration(seconds: 24);
+  static const ambient = Duration(seconds: 16);
 
-  /// Between one list item and the next.
-  static const stagger = Duration(milliseconds: 45);
+  /// Between one list item and the next. Long enough for the later ones to
+  /// arrive after the page itself has faded in.
+  static const stagger = Duration(milliseconds: 70);
 
   static const curve = Curves.easeOutCubic;
   static const bounce = Curves.easeOutBack;
 
   /// How far things slide in, and how far a button follows the mouse.
-  static const slide = 16.0;
+  static const slide = 24.0;
   static const magnet = 4.0;
 
   /// How far a card rises under the mouse.

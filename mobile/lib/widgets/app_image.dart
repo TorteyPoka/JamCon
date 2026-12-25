@@ -12,11 +12,14 @@ ImageProvider imageFor(String path) =>
 /// A photo from the app or from the web. Falls back to the studio placeholder
 /// when it cannot be loaded.
 class AppImage extends StatelessWidget {
-  const AppImage(this.path, {super.key, this.width, this.height});
+  const AppImage(this.path, {super.key, this.width, this.height, this.preview});
 
   final String path;
   final double? width;
   final double? height;
+
+  /// A photo that is loaded already, to show until this one is.
+  final String? preview;
 
   @override
   Widget build(BuildContext context) => Image(
@@ -29,7 +32,11 @@ class AppImage extends StatelessWidget {
         : Stack(
             fit: StackFit.passthrough,
             children: [
-              if (frame == null && isWebImage(path))
+              if (preview case final preview?)
+                Positioned.fill(
+                  child: Image(image: imageFor(preview), fit: BoxFit.cover),
+                )
+              else if (frame == null && isWebImage(path))
                 Positioned.fill(
                   child: Skeleton(
                     width: width ?? double.infinity,

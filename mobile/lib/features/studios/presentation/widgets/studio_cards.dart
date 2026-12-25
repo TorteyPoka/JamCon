@@ -44,6 +44,7 @@ class StudioCard extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 220,
     child: StudioPhotoHero(
+      photo: studio.image,
       builder: (wrap, fly) => SurfaceCard(
         radius: AppRadius.card,
         padding: EdgeInsets.zero,
@@ -106,6 +107,7 @@ class StudioGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StudioPhotoHero(
+    photo: studio.gridImage,
     builder: (wrap, fly) => SurfaceCard(
       radius: AppRadius.card,
       padding: EdgeInsets.zero,
@@ -167,6 +169,7 @@ class StudioRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StudioPhotoHero(
+    photo: studio.image,
     builder: (wrap, fly) => SurfaceCard(
       radius: AppRadius.sm,
       padding: const EdgeInsets.all(8),
