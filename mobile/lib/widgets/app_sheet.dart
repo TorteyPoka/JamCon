@@ -47,12 +47,7 @@ class _AppSheet extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: const _TopLineBorder(),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            20 + below,
-          ),
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + below),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

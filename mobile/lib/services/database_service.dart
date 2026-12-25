@@ -10,6 +10,7 @@ import '../core/utils/formatters.dart';
 import '../core/utils/helpers.dart';
 import '../models/app_user.dart';
 import '../models/booking.dart';
+import '../models/complaint.dart';
 import '../models/revenue.dart';
 import '../models/studio.dart';
 import '../models/studio_shift.dart';
@@ -39,6 +40,9 @@ class DatabaseService extends ChangeNotifier {
   final Set<String> _bookmarks = {};
   final List<String> _recentlyViewed = [];
   final List<String> _notes = [];
+  final Map<String, String> _sessionNotes = {};
+  Map<String, String> _noteDrafts = {};
+  final List<Complaint> _complaints = [];
   final Map<String, ShiftAvailability> _availability = {};
   final Map<String, List<ActivityEntry>> _activity = {};
   final List<BookingNotice> _notices = [];
@@ -69,6 +73,10 @@ class DatabaseService extends ChangeNotifier {
     _notes
       ..clear()
       ..addAll(DemoData.jamNotes());
+    _sessionNotes.clear();
+    _complaints
+      ..clear()
+      ..addAll(DemoData.complaints());
     _availability
       ..clear()
       ..addAll({
@@ -102,6 +110,8 @@ class DatabaseService extends ChangeNotifier {
   /// used if there is one, so that the app also opens without a connection.
   Future<AppUser> load({bool cachedFirst = false}) async {
     final remote = this.remote!;
+    _noteDrafts = await remote.noteDrafts();
+    if (!cachedFirst) await _sendNoteDrafts();
     var snapshot = cachedFirst ? await remote.cached() : null;
     if (snapshot == null) {
       snapshot = await remote.load();
@@ -137,6 +147,19 @@ class DatabaseService extends ChangeNotifier {
     _notes
       ..clear()
       ..addAll((data['notes'] as List).cast<String>());
+    _sessionNotes
+      ..clear()
+      ..addAll({
+        for (final row in data['session_notes'] as List? ?? const [])
+          '${row['booking_id']}': '${row['body']}',
+      });
+    _noteDrafts.forEach(_putNote);
+    _complaints
+      ..clear()
+      ..addAll([
+        for (final row in data['complaints'] as List? ?? const [])
+          remote.complaintOf(row as Map),
+      ]);
     _availability.clear();
     for (final row in rows('shift_settings')) {
       final studio = '${row['studio_id']}';
@@ -180,6 +203,10 @@ class DatabaseService extends ChangeNotifier {
     _notices.clear();
     _availability.clear();
     _openShifts.clear();
+    _sessionNotes.clear();
+    _complaints.clear();
+    if (_noteDrafts.isNotEmpty) await _sendNoteDrafts();
+    _noteDrafts = {};
     if (channel != null) await remote!.stopListening(channel);
     await remote!.clearCache();
   }
@@ -201,6 +228,25 @@ class DatabaseService extends ChangeNotifier {
   // ---- Studios ----
 
   List<Studio> getStudios() => List.unmodifiable(_studios);
+
+  /// The studios artists can book, the most popular first.
+  List<Studio> get popularStudios {
+    final studios = _studios.where((s) => s.visible).toList();
+    // Keeps the order of equally popular studios.
+    return [
+      for (final (_, studio)
+          in studios.indexed.toList()..sort((a, b) {
+            final order = b.$2.popularity.compareTo(a.$2.popularity);
+            return order != 0 ? order : a.$1 - b.$1;
+          }))
+        studio,
+    ];
+  }
+
+  List<Studio> get bookmarkedStudios => [
+    for (final studio in _studios)
+      if (studio.visible && isBookmarked(studio.id)) studio,
+  ];
 
   Studio? studioById(String id) =>
       _studios.where((s) => s.id == id).firstOrNull;
@@ -315,6 +361,17 @@ class DatabaseService extends ChangeNotifier {
     );
     for (final MapEntry(:key, :value) in open.entries) {
       _openShifts['$studioId|$key'] = value;
+    }
+    notifyListeners();
+  }
+
+  /// Loads the open shifts of every studio on [day].
+  Future<void> loadOpenStudios(DateTime day) async {
+    final remote = this.remote;
+    if (remote == null) return;
+    final open = await remote.openStudios(day);
+    for (final studio in _studios) {
+      _openShifts['${studio.id}|${formatDate(day)}'] = open[studio.id] ?? {};
     }
     notifyListeners();
   }
@@ -547,18 +604,168 @@ class DatabaseService extends ChangeNotifier {
     () => booking.deskPaid = true,
   );
 
+  // ---- Ratings ----
+
+  StudioReview? reviewOf(Booking booking) =>
+      studioById(booking.studioId)?.reviews
+          .where((r) => r.bookingUid == booking.noteKey)
+          .firstOrNull;
+
+  /// The last session the artist has not rated, for a month afterwards.
+  Booking? sessionToRate(String artistId) {
+    final sessions = [
+      for (final b in _bookings)
+        if (b.artistId == artistId &&
+            b.status == BookingStatus.completed &&
+            AppClock.now().difference(b.start).inDays < 30 &&
+            studioById(b.studioId) != null &&
+            reviewOf(b) == null)
+          b,
+    ]..sort(byStart);
+    return sessions.lastOrNull;
+  }
+
+  Future<void> rateSession(Booking booking, int stars, String comment) =>
+      _change((remote) => remote.rateStudio(booking.uid, stars, comment), () {
+        final studio = studioById(booking.studioId)!;
+        final old = reviewOf(booking);
+        final before = studio.rating * studio.reviewCount - (old?.rating ?? 0);
+        studio.reviews
+          ..remove(old)
+          ..insert(
+            0,
+            StudioReview(
+              bookingUid: booking.noteKey,
+              rating: stars,
+              author: booking.artistName,
+              when: 'just now',
+              text: comment,
+            ),
+          );
+        if (old == null) studio.reviewCount++;
+        studio.rating =
+            ((before + stars) / studio.reviewCount * 10).round() / 10;
+      });
+
+  // ---- Complaints ----
+
+  /// An artist's own complaints, or all of them for an admin.
+  List<Complaint> get complaints => [
+    for (final complaint in _complaints)
+      if (AuthService.instance.currentUser case final user?)
+        if (user.role == UserRole.admin || complaint.authorId == user.id)
+          complaint,
+  ];
+
+  Future<void> fileComplaint(
+    ComplaintTopic topic,
+    String body, {
+    Studio? studio,
+    Booking? booking,
+  }) => _change(
+    (remote) => remote.fileComplaint(
+      topic,
+      body,
+      studioId: studio?.id,
+      bookingUid: booking?.uid,
+    ),
+    () => _complaints.insert(
+      0,
+      Complaint(
+        id: 'c${_complaints.length + 1}',
+        authorId: AuthService.instance.currentUser!.id,
+        author: AuthService.instance.currentUser!.name,
+        topic: topic,
+        body: body,
+        studioName: studio?.name ?? booking?.studioName ?? '',
+        createdAt: AppClock.now(),
+      ),
+    ),
+  );
+
+  Future<void> answerComplaint(Complaint complaint, String answer) => _change(
+    (remote) => remote.answerComplaint(complaint.id, answer),
+    () => complaint
+      ..reply = answer
+      ..resolved = true,
+  );
+
+  // ---- The admin panel ----
+
+  Future<void> reviewStudio(
+    Studio studio, {
+    required bool approve,
+    String note = '',
+  }) => _change(
+    (remote) => remote.reviewStudio(studio.id, approve: approve, note: note),
+    () => studio
+      ..approval = approve ? StudioApproval.approved : StudioApproval.rejected
+      ..reviewNote = note,
+  );
+
+  Future<void> resubmitStudio(Studio studio) => _change(
+    (remote) => remote.resubmitStudio(studio.id),
+    () => studio.approval = StudioApproval.pending,
+  );
+
   // ---- JamNotes ----
 
-  List<String> get notes => List.unmodifiable(_notes);
+  /// The notes that belong to no session, next to [Booking.noteKey].
+  static const generalNote = 'general';
 
-  void saveNotes(List<String> notes) {
+  /// The artist's sessions that notes can be about, the latest first.
+  List<Booking> sessionsWithNotes(String artistId) => [
+    for (final b in _bookings)
+      if (b.artistId == artistId &&
+          (b.status.isActive || b.status == BookingStatus.completed))
+        b,
+  ]..sort((a, b) => byStart(b, a));
+
+  String noteText(String key) =>
+      key == generalNote ? _notes.join('\n') : _sessionNotes[key] ?? '';
+
+  void _putNote(String key, String text) {
+    if (key != generalNote) {
+      _sessionNotes[key] = text;
+      return;
+    }
     _notes
       ..clear()
-      ..addAll(notes);
-    notifyListeners();
-    final lines = List.of(notes);
-    save((remote) => remote.saveNotes(lines));
+      ..addAll(text.isEmpty ? const [] : text.split('\n'));
   }
+
+  /// Keeps a note on the phone first, since studios often have no reception,
+  /// and sends it to the server when it can.
+  Future<void> saveNote(String key, String text) async {
+    if (noteText(key) == text) return;
+    _putNote(key, text);
+    notifyListeners();
+    final remote = this.remote;
+    if (remote == null) return;
+    _noteDrafts[key] = text;
+    await remote.keepNoteDrafts(_noteDrafts);
+    await _sendNoteDrafts();
+  }
+
+  Future<void> _sendNoteDrafts() async {
+    for (final MapEntry(:key, value: text) in {..._noteDrafts}.entries) {
+      try {
+        await (key == generalNote
+            ? remote!.saveNotes(text.isEmpty ? [] : text.split('\n'))
+            : remote!.saveSessionNote(key, text));
+        // It may have been edited again in the meantime.
+        if (_noteDrafts[key] == text) _noteDrafts.remove(key);
+      } catch (e) {
+        debugPrint('Note not sent yet: $e');
+      }
+    }
+    await remote!.keepNoteDrafts(_noteDrafts);
+  }
+
+  /// Whether the latest text of a note is still only on this phone.
+  bool isNoteWaiting(String key) => _noteDrafts.containsKey(key);
+
+  List<String> get notes => List.unmodifiable(_notes);
 
   // ---- Studio dashboard and revenue ----
 

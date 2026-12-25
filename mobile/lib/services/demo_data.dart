@@ -1,6 +1,7 @@
 import '../core/utils/app_clock.dart';
 import '../core/utils/helpers.dart';
 import '../models/booking.dart';
+import '../models/complaint.dart';
 import '../models/studio.dart';
 import '../models/studio_shift.dart';
 import 'auth_service.dart';
@@ -219,6 +220,18 @@ abstract final class DemoData {
       createdAt: AppClock.now().subtract(requestedAgo),
     );
   }
+
+  static List<Complaint> complaints() => [
+    Complaint(
+      id: 'c1',
+      authorId: AuthService.demoArtistId,
+      author: 'Alex Johnson',
+      topic: ComplaintTopic.booking,
+      studioName: 'Vocal Booth Pro',
+      body: 'The guitar amp was broken for the first half hour.',
+      createdAt: AppClock.now().subtract(const Duration(days: 11)),
+    ),
+  ];
 
   static List<String> jamNotes() => [
     'Chop Suey for sound check',

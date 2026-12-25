@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-enum UserRole { artist, studio }
+enum UserRole { artist, studio, admin }
 
 class AppUser {
   final String id;

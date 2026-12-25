@@ -13,12 +13,14 @@ import '../../../../models/booking.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/database_service.dart';
 import '../../../../widgets/app_image.dart';
+import '../../../community/presentation/widgets/feedback_sheets.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/app_sheet.dart';
 import '../../../../widgets/menu_rows.dart';
+import '../../../../widgets/route_button.dart';
 import '../../../../widgets/status_badge.dart';
 import '../../../../widgets/surface_card.dart';
 
@@ -63,11 +65,7 @@ class BookingDetailsScreen extends StatelessWidget {
           ('bell', phone)
         else
           ('info', 'This studio has not added a phone number.'),
-        if (studio != null)
-          (
-            'map_pin',
-            studio.address.isEmpty ? studio.location : studio.address,
-          ),
+        if (studio != null) ('map_pin', studio.place),
       ],
       copy: phone.isEmpty ? null : phone,
       copyLabel: 'Copy Phone Number',
@@ -125,9 +123,7 @@ class BookingDetailsScreen extends StatelessWidget {
                           icon: 'map_pin',
                           text: studio == null
                               ? booking.studioName
-                              : studio.address.isEmpty
-                              ? studio.location
-                              : studio.address,
+                              : studio.place,
                         ),
                         const CardLine(),
                         IconLine(
@@ -141,6 +137,8 @@ class BookingDetailsScreen extends StatelessWidget {
                   ),
                   if (status.isActive || status == BookingStatus.completed)
                     _AccessCode(booking: booking),
+                  if (status.isActive || status == BookingStatus.completed)
+                    _actions(context, studio),
                   _payments(),
                   Row(
                     spacing: 12,
@@ -174,6 +172,48 @@ class BookingDetailsScreen extends StatelessWidget {
       );
     },
   );
+
+  Widget _actions(BuildContext context, Studio? studio) {
+    final rated = DatabaseService.instance.reviewOf(booking) != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: AppButton(
+                'JamNotes',
+                height: 44,
+                fontSize: 13,
+                style: AppButtonStyle.tinted,
+                onPressed: () => context.push(AppPaths.note(booking.noteKey)),
+              ),
+            ),
+            if (studio != null && booking.status.isActive)
+              Expanded(child: BestRouteButton(studio: studio)),
+            if (studio != null && booking.status == BookingStatus.completed)
+              Expanded(
+                child: AppButton(
+                  rated ? 'Change Rating' : 'Rate Studio',
+                  height: 44,
+                  fontSize: 13,
+                  onPressed: () => showRatingSheet(context, booking),
+                ),
+              ),
+          ],
+        ),
+        AppButton(
+          'Complain About This Booking',
+          height: 44,
+          fontSize: 13,
+          style: AppButtonStyle.surface,
+          onPressed: () => showComplaintSheet(context, booking: booking),
+        ),
+      ],
+    );
+  }
 
   Widget _title() => Row(
     children: [

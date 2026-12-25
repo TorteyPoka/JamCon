@@ -10,7 +10,11 @@ import '../../../../core/utils/app_clock.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/studio.dart';
 import '../../../../models/studio_shift.dart';
+import '../../../../models/booking.dart';
+import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../community/presentation/widgets/feedback_sheets.dart';
+import '../../../community/presentation/widgets/stars.dart';
 import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
@@ -18,6 +22,8 @@ import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/location_map.dart';
 import '../../../../widgets/responsive.dart';
+import '../../../../widgets/route_button.dart';
+import '../../../../widgets/studio_map.dart';
 import '../../../../widgets/surface_card.dart';
 
 import 'dart:ui' show PointerDeviceKind;
@@ -85,21 +91,41 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                   _TodaysShifts(studio: studio, onBook: book),
                   _Section(
                     title: 'Where are We Located?',
-                    child: LocationMap(
-                      label: 'Show the address',
-                      height: 70,
-                      radius: AppRadius.sm,
-                      pin: const Offset(10, 26),
-                      onTap: () => _showAddress(context, studio),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 10,
+                      children: [
+                        if (studio.pinned)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            child: SizedBox(
+                              height: 150,
+                              child: PinnedMap(
+                                studio: studio,
+                                onTap: () => _showAddress(context, studio),
+                              ),
+                            ),
+                          )
+                        else
+                          LocationMap(
+                            label: 'Show the address',
+                            height: 70,
+                            radius: AppRadius.sm,
+                            pin: const Offset(10, 26),
+                            onTap: () => _showAddress(context, studio),
+                          ),
+                        BestRouteButton(studio: studio),
+                      ],
                     ),
                   ),
+                  _MyJams(studio: studio),
                   if (studio.reviews.isNotEmpty)
                     _Section(
                       title: 'Musician Reviews',
                       child: Column(
                         spacing: 8,
                         children: [
-                          for (final review in studio.reviews)
+                          for (final review in studio.reviews.take(20))
                             _ReviewCard(review: review),
                         ],
                       ),
@@ -114,7 +140,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
   );
 
   static void _showAddress(BuildContext context, Studio studio) {
-    final address = studio.address.isEmpty ? studio.location : studio.address;
+    final address = studio.place;
     showInfoSheet(
       context,
       title: studio.name,
@@ -144,6 +170,63 @@ class _Section extends StatelessWidget {
       child,
     ],
   );
+}
+
+/// The artist's own notes and rating of this studio, and a way to complain.
+class _MyJams extends StatelessWidget {
+  const _MyJams({required this.studio});
+
+  final Studio studio;
+
+  @override
+  Widget build(BuildContext context) {
+    final db = DatabaseService.instance;
+    final user = AuthService.instance.currentUser;
+    final sessions = [
+      if (user != null)
+        for (final b in db.sessionsWithNotes(user.id))
+          if (b.studioId == studio.id) b,
+    ];
+    final over = sessions
+        .where((b) => b.status == BookingStatus.completed)
+        .firstOrNull;
+    AppButton button(String label, VoidCallback onPressed) => AppButton(
+      label,
+      height: 42,
+      fontSize: 13,
+      style: AppButtonStyle.surface,
+      onPressed: onPressed,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        if (sessions.firstOrNull case final latest?)
+          button(
+            'My JamNotes Here',
+            () => context.push(AppPaths.note(latest.noteKey)),
+          ),
+        Row(
+          spacing: 10,
+          children: [
+            if (over != null)
+              Expanded(
+                child: button(
+                  db.reviewOf(over) == null ? 'Rate Studio' : 'Change Rating',
+                  () => showRatingSheet(context, over),
+                ),
+              ),
+            Expanded(
+              child: button(
+                'Complain',
+                () => showComplaintSheet(context, studio: studio),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _Hero extends StatefulWidget {
@@ -470,9 +553,11 @@ class _ReviewCard extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              review.author,
-              style: AppTypography.geist(12, weight: FontWeight.w700),
+            Expanded(
+              child: Text(
+                review.author,
+                style: AppTypography.geist(12, weight: FontWeight.w700),
+              ),
             ),
             Text(
               review.when,
@@ -483,10 +568,12 @@ class _ReviewCard extends StatelessWidget {
             ),
           ],
         ),
-        Text(
-          review.text,
-          style: AppTypography.geist(11, color: AppColors.textSecondaryDark),
-        ),
+        Stars(review.rating, size: 12),
+        if (review.text.isNotEmpty)
+          Text(
+            review.text,
+            style: AppTypography.geist(11, color: AppColors.textSecondaryDark),
+          ),
       ],
     ),
   );

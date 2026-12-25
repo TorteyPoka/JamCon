@@ -18,6 +18,15 @@ const phone = Size(390, 844);
 final testNow = DateTime(2024, 10, 23, 9);
 
 Future<void> loadFonts() async {
+  // Where the map keeps its tiles.
+  TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+      .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (_) async => Directory.systemTemp.path,
+      );
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   const files = {
     'Sora': 'Sora.ttf',
     'Geist': 'Geist.ttf',

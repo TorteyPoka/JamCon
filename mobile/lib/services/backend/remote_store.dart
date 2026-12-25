@@ -8,6 +8,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/helpers.dart';
 import '../../models/app_user.dart';
 import '../../models/booking.dart';
+import '../../models/complaint.dart';
 import '../../models/studio.dart';
 import '../../models/studio_shift.dart';
 
@@ -33,14 +34,22 @@ class RemoteStore {
         .eq('id', _me)
         .single();
     final manager = profile['role'] == 'manager';
-    if (manager) await _ensureStudio('${profile['full_name']}');
+    if (manager && profile['is_admin'] != true) {
+      await _ensureStudio('${profile['full_name']}');
+    }
 
-    const studioColumns =
-        '*, studio_photos(id, path, position), '
-        'reviews(author, body, created_at)';
-    final studios = _client.from('studios').select(studioColumns);
+    final admin = profile['is_admin'] == true;
+    final studios = _client
+        .from('studios')
+        .select(
+          '*, studio_photos(id, path, position), '
+          'reviews(booking_id, author, rating, body, created_at)'
+          '${admin ? ', owner:profiles!owner_id(full_name)' : ''}',
+        );
     final results = await Future.wait<dynamic>([
-      manager ? studios.eq('owner_id', _me) : studios.order('name').limit(500),
+      manager && !admin
+          ? studios.eq('owner_id', _me)
+          : studios.order('name').limit(500),
       _client
           .from('bookings')
           .select(
@@ -64,6 +73,12 @@ class RemoteStore {
       _client.from('jam_notes').select('lines').maybeSingle(),
       _client.from('shift_settings').select(),
       _client.from('payout_accounts').select().maybeSingle(),
+      _client.from('session_notes').select('booking_id, body'),
+      _client
+          .from('complaints')
+          .select('*, studios(name)')
+          .order('created_at', ascending: false)
+          .limit(500),
     ]);
     final studioRows = results[0] as List;
     return {
@@ -78,6 +93,8 @@ class RemoteStore {
       'notes': results[5]?['lines'] ?? <String>[],
       'shift_settings': results[6],
       'payout_account': results[7],
+      'session_notes': results[8],
+      'complaints': results[9],
       'payout_balance': manager && studioRows.isNotEmpty
           ? await _client.rpc<int?>(
               'payout_balance',
@@ -109,6 +126,21 @@ class RemoteStore {
           name: false,
       },
     });
+  }
+
+  /// The shifts artists can still book on [day], by studio.
+  Future<Map<String, Set<StudioShift>>> openStudios(DateTime day) async {
+    final rows = await _client.rpc<List<dynamic>>(
+      'open_studios',
+      params: {'on_day': formatDate(day)},
+    );
+    final open = <String, Set<StudioShift>>{};
+    for (final row in rows) {
+      (open['${row['studio']}'] ??= {}).add(
+        StudioShift.values.byName(row['slot'] as String),
+      );
+    }
+    return open;
   }
 
   /// The open shifts of [studioId] on [days] days from [from], by date.
@@ -173,6 +205,28 @@ class RemoteStore {
   Future<void> clearCache() async =>
       (await SharedPreferences.getInstance()).remove(_cacheKey);
 
+  static const _draftsKey = 'note_drafts';
+
+  /// Notes that are not on the server yet.
+  Future<Map<String, String>> noteDrafts() async {
+    final text = (await SharedPreferences.getInstance()).getString(_draftsKey);
+    if (text == null) return {};
+    final saved = jsonDecode(text) as Map;
+    return saved['user_id'] == _client.auth.currentUser?.id
+        ? Map<String, String>.from(saved['notes'] as Map)
+        : {};
+  }
+
+  Future<void> keepNoteDrafts(Map<String, String> notes) async {
+    final storage = await SharedPreferences.getInstance();
+    notes.isEmpty
+        ? await storage.remove(_draftsKey)
+        : await storage.setString(
+            _draftsKey,
+            jsonEncode({'user_id': _me, 'notes': notes}),
+          );
+  }
+
   // ---- Rows to models ----
 
   AppUser userOf(Snapshot snapshot) {
@@ -184,7 +238,11 @@ class RemoteStore {
       name: name.isEmpty ? email.split('@').first : name,
       email: email,
       phone: '${profile['phone']}',
-      role: profile['role'] == 'manager' ? UserRole.studio : UserRole.artist,
+      role: profile['is_admin'] == true
+          ? UserRole.admin
+          : profile['role'] == 'manager'
+          ? UserRole.studio
+          : UserRole.artist,
       photo: _url('avatars', profile['photo_path']),
     );
   }
@@ -215,15 +273,25 @@ class RemoteStore {
       rating: (row['rating'] as num).toDouble(),
       reviewCount: row['review_count'] as int,
       online: row['online'] as bool,
-      approved: row['approval'] == 'approved',
+      latitude: (row['latitude'] as num?)?.toDouble(),
+      longitude: (row['longitude'] as num?)?.toDouble(),
+      popularity: (row['popularity'] as num?)?.toDouble() ?? 0,
+      approval: StudioApproval.values.byName('${row['approval']}'),
+      reviewNote: '${row['review_note'] ?? ''}',
+      dummy: row['is_dummy'] == true,
+      ownerName: '${row['owner']?['full_name'] ?? ''}',
       shifts: [
         for (final slot in row['shifts'] as List)
           StudioShift.values.byName('$slot').key,
       ],
       facilities: Map<String, bool>.from(row['facilities'] as Map),
       reviews: [
-        for (final review in row['reviews'] as List)
+        for (final review in List.of(
+          row['reviews'] as List,
+        )..sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}')))
           StudioReview(
+            bookingUid: '${review['booking_id'] ?? ''}',
+            rating: review['rating'] as int? ?? 5,
             author: '${review['author']}',
             when: Format.ago(DateTime.parse('${review['created_at']}')),
             text: '${review['body']}',
@@ -276,6 +344,18 @@ class RemoteStore {
           .toLocal(),
     );
   }
+
+  Complaint complaintOf(Map<dynamic, dynamic> row) => Complaint(
+    id: '${row['id']}',
+    authorId: '${row['author_id'] ?? ''}',
+    author: '${row['author']}',
+    topic: ComplaintTopic.values.byName('${row['topic']}'),
+    body: '${row['body']}',
+    studioName: '${row['studios']?['name'] ?? ''}',
+    reply: '${row['reply']}',
+    resolved: row['resolved_at'] != null,
+    createdAt: DateTime.parse('${row['created_at']}').toLocal(),
+  );
 
   // ---- The profile ----
 
@@ -354,7 +434,51 @@ class RemoteStore {
   Future<void> saveNotes(List<String> lines) =>
       _client.from('jam_notes').upsert({'user_id': _me, 'lines': lines});
 
+  Future<void> saveSessionNote(String bookingUid, String text) => _client
+      .from('session_notes')
+      .upsert({'booking_id': bookingUid, 'body': text});
+
+  Future<void> rateStudio(String bookingUid, int stars, String comment) =>
+      _client.rpc<void>(
+        'rate_studio',
+        params: {'booking': bookingUid, 'stars': stars, 'comment': comment},
+      );
+
+  Future<void> fileComplaint(
+    ComplaintTopic topic,
+    String body, {
+    String? studioId,
+    String? bookingUid,
+  }) => _client.rpc<void>(
+    'file_complaint',
+    params: {
+      'topic': topic.name,
+      'body': body,
+      'studio': studioId,
+      'booking': bookingUid,
+    },
+  );
+
+  // ---- The admin panel ----
+
+  Future<void> reviewStudio(
+    String studioId, {
+    required bool approve,
+    String note = '',
+  }) => _client.rpc<void>(
+    'review_studio',
+    params: {'studio': studioId, 'approve': approve, 'note': note},
+  );
+
+  Future<void> answerComplaint(String id, String answer) => _client.rpc<void>(
+    'answer_complaint',
+    params: {'complaint': id, 'answer': answer},
+  );
+
   // ---- The manager's studio ----
+
+  Future<void> resubmitStudio(String studioId) =>
+      _client.rpc<void>('resubmit_studio', params: {'studio': studioId});
 
   Future<void> saveStudio(Studio studio) => _client
       .from('studios')
@@ -368,6 +492,8 @@ class RemoteStore {
         'rate_per_shift': studio.ratePerShift,
         'facilities': studio.facilities,
         'online': studio.online,
+        'latitude': studio.latitude,
+        'longitude': studio.longitude,
       })
       .eq('id', studio.id);
 
@@ -437,13 +563,16 @@ class RemoteStore {
   Future<void> releaseHold(String uid) =>
       _client.rpc<void>('release_hold', params: {'booking': uid});
 
-  /// The bKash page where the artist pays for a held shift.
-  Future<Uri> startPayment(String bookingUid) async {
+  /// The bKash page where the artist pays for a held shift. Null when nothing
+  /// is left to pay, as at a dummy studio.
+  Future<Uri?> startPayment(String bookingUid) async {
     final reply = await _client.functions.invoke(
       'checkout',
       body: {'booking_id': bookingUid},
     );
-    return Uri.parse(reply.data['url'] as String);
+    return reply.data['status'] == 'confirmed'
+        ? null
+        : Uri.parse(reply.data['url'] as String);
   }
 
   Future<bool> isPaid(String bookingUid) async {

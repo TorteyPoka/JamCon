@@ -17,6 +17,10 @@ class AuthService extends ChangeNotifier {
 
   static const demoArtistId = 'alex.music@gmail.com';
   static const demoManagerId = 'habib@audiotemple.com';
+  static const demoAdminId = 'admin@jamcon.test';
+
+  /// Accounts for testing sign in with an ID instead of an email address.
+  static const _idDomain = 'jamcon.test';
 
   final Map<String, AppUser> _accounts = {
     demoArtistId: const AppUser(
@@ -33,6 +37,12 @@ class AuthService extends ChangeNotifier {
       email: demoManagerId,
       role: UserRole.studio,
       photo: 'assets/images/avatar_manager.png',
+    ),
+    demoAdminId: const AppUser(
+      id: demoAdminId,
+      name: 'Admin',
+      email: demoAdminId,
+      role: UserRole.admin,
     ),
   };
 
@@ -126,8 +136,10 @@ class AuthService extends ChangeNotifier {
 
   // ---- Signing in ----
 
-  /// A known email keeps the role it registered with.
+  /// A known email keeps the role it registered with. [email] may also be the
+  /// ID of a test account.
   Future<void> signIn({required String email, required String password}) async {
+    if (!email.contains('@')) email = '$email@$_idDomain';
     if (_client case final client?) {
       await client.auth.signInWithPassword(email: email, password: password);
       return _enter();

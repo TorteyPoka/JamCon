@@ -68,6 +68,7 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+        ('bell', 'My Complaints', () => context.go(AppPaths.complaints)),
         ('help_circle', 'Help & Support', () => showHelpSheet(context, _help)),
         (
           'info',

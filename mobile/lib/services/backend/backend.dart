@@ -49,6 +49,9 @@ String describeError(Object error, {String fallback = 'Try again.'}) {
     'payments_not_set_up' => 'Payments are not available yet.',
     'payment_unavailable' => 'bKash does not answer. Try again.',
     'cannot_cancel' => 'This booking can no longer be cancelled.',
+    'not_completed' => 'You can rate a session once it is over.',
+    'too_many_complaints' =>
+      'You have sent many complaints today. Try again tomorrow.',
     'wrong_code' => 'No confirmed booking has this code.',
     'not_today' => 'This session is on another day.',
     'has_upcoming_bookings' => 'Finish or cancel your upcoming bookings first.',

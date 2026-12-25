@@ -14,6 +14,7 @@ import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
 import '../../../../widgets/app_toggle.dart';
+import '../../../../widgets/menu_rows.dart';
 import '../../../../widgets/responsive.dart';
 import '../../../../widgets/surface_card.dart';
 
@@ -77,6 +78,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
           spacing: 20,
           children: [
             _AmountCard(amount: advance),
+            if (studio.dummy)
+              const IconLine(
+                icon: 'info',
+                text:
+                    'This is a dummy studio for testing. No money is taken and '
+                    'bKash does not open.',
+              ),
             // The design's other methods need a payment gateway contract.
             const _Group(
               title: 'Online Payment Options',

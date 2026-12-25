@@ -82,6 +82,9 @@ class Booking {
        advanceAmount = advance ?? AppConstants.advanceOf(total),
        createdAt = createdAt ?? DateTime.now();
 
+  /// Names the notes of this session.
+  String get noteKey => uid.isEmpty ? id : uid;
+
   int get dueAmount => total - advanceAmount;
 
   /// The studio's share, without JamCon's platform fee.

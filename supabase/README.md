@@ -30,8 +30,20 @@ database, so the app cannot get around them.
 5. Make yourself the admin, after registering in the app:
    `update public.profiles set is_admin = true where id = (select id from auth.users where email = '<your email>');`
 
-New studios wait with `approval = 'pending'`. Set it to `approved` in the table
-editor; the manager is notified.
+New studios wait with `approval = 'pending'`. The admin signs in to the app and
+approves or rejects them there; the manager is notified. Complaints are
+answered in the same place.
+
+## Dummy studios
+
+For testing, a studio can have `is_dummy = true`. Booking one takes no money:
+`checkout` records a payment with provider `test` and confirms the booking.
+Accounts for testing have `"dummy": true` in `raw_app_meta_data` and an address
+that ends in `@jamcon.test`; the sign-in screen accepts the part before it as an
+ID.
+
+Before real studios join, run `dummy/remove.sql` in the SQL editor. It removes
+all of them with their bookings.
 
 ## Running the app against it
 

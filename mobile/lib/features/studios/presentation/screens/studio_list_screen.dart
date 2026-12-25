@@ -179,7 +179,7 @@ class _StudioListScreenState extends State<StudioListScreen> {
         'Rating',
         'Any rating',
         [
-          for (final r in const [4.5, 4.7, 4.8]) (r, '$r and up'),
+          for (final r in const [3.0, 4.0, 4.5]) (r, '$r and up'),
         ],
         _minRating,
         (v) => _minRating = v,
@@ -204,10 +204,7 @@ class _StudioListScreenState extends State<StudioListScreen> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: DatabaseService.instance,
     builder: (context, _) {
-      final all = DatabaseService.instance
-          .getStudios()
-          .where((s) => s.visible)
-          .toList();
+      final all = DatabaseService.instance.popularStudios;
       final studios = _matching(all);
       return AppPage(
         maxWidth: AppBreakpoints.wideContentWidth,

@@ -35,6 +35,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
+  static final _idPattern = RegExp(
+    r'^[a-z0-9]+(-[a-z0-9]+)*$',
+    caseSensitive: false,
+  );
+
   @override
   void dispose() {
     _name.dispose();
@@ -45,7 +50,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String? get _problem {
     if (_registering && _name.text.trim().isEmpty) return 'Enter your name.';
-    if (!_emailPattern.hasMatch(_email.text.trim())) {
+    // Test accounts sign in with an ID such as `audio-temple`.
+    final id = !_registering && _idPattern.hasMatch(_email.text.trim());
+    if (!id && !_emailPattern.hasMatch(_email.text.trim())) {
       return 'Enter a valid email address.';
     }
     if (_password.text.isEmpty) return 'Enter your password.';
@@ -175,7 +182,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 16),
                     ],
                     AppTextField(
-                      label: 'EMAIL ADDRESS',
+                      label: _registering
+                          ? 'EMAIL ADDRESS'
+                          : 'EMAIL ADDRESS OR ID',
                       controller: _email,
                       hint: 'alex.music@gmail.com',
                       keyboardType: TextInputType.emailAddress,

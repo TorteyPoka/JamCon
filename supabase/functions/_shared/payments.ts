@@ -64,7 +64,8 @@ export async function settleOpenPayments(db: SupabaseClient, bkash: Bkash) {
     new Date(Date.now() - minutes * 60_000).toISOString();
   const { data, error } = await db.from("payments")
     .select("provider_payment_id")
-    .eq("status", "created").lt("created_at", ago(2)).gt("created_at", ago(30));
+    .eq("provider", "bkash").eq("status", "created")
+    .lt("created_at", ago(2)).gt("created_at", ago(30));
   if (error) throw error;
   for (const { provider_payment_id: id } of data) {
     await settle(db, bkash, id, false).catch((e) =>

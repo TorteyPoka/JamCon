@@ -40,6 +40,11 @@ class PaymentService {
       throw const UserProblem('The price has changed. Check the new amount.');
     }
     final page = await remote.startPayment(uid);
+    if (page == null) {
+      await AuthService.instance.refresh();
+      if (db.bookingByUid(uid) case final booking?) return booking;
+      throw const UserProblem('The shift is booked. Look under Bookings.');
+    }
     final back = _nextResume();
     if (!await launchUrl(page, mode: LaunchMode.externalApplication)) {
       throw const UserProblem('Could not open bKash. Try again.');

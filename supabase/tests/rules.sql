@@ -268,6 +268,94 @@ select public.register_device('a-token-that-is-long-enough');
 set local role postgres;
 select t.ok((select user_id = :bela from public.device_tokens), 'a phone belongs to the last person signed in');
 
+-- ---- Ratings and popularity ----
+set local role authenticated;
+select t.login(:bela);
+select t.fails(format('select public.rate_studio(%L, 5, null)', :'first'), 'booking_not_found', 'only the artist of a session rates it');
+select t.login(:alex);
+select t.fails($$select public.rate_studio('00000000-0000-0000-0000-0000000000f1', 5, '')$$, 'not_completed', 'and only afterwards');
+select t.fails(format($$select public.rate_studio(%L, 6, '')$$, :'first'), 'invalid_input', 'with one to five stars');
+select t.fails($$insert into public.reviews (studio_id, author, rating) select id, 'x', 5 from public.studios$$, '42501', 'never directly');
+select popularity as before from public.studios where id = :'studio' \gset
+select public.rate_studio(:'first', 5, ' Great room ');
+select t.ok((select rating = 5 and review_count = 1 and popularity > :before from public.studios where id = :'studio'), 'a good rating lifts the studio');
+select public.rate_studio(:'first', 2, 'Changed my mind');
+select t.ok((select rating = 2 and review_count = 1 and popularity < :before from public.studios where id = :'studio'), 'it can be changed, and counts once');
+select t.fails('select author_id from public.reviews', '42501', 'the account behind a rating stays hidden');
+select t.login(:habib);
+select t.ok((select count(*) = 1 from public.notifications where kind = 'studio_reviewed'), 'the manager hears about it once');
+select t.fails($$update public.studios set popularity = 100$$, '42501', 'but cannot change the popularity');
+select t.fails($$update public.studios set is_dummy = true$$, '42501', 'nor make it a dummy');
+update public.studios set latitude = 23.8, longitude = 90.4;
+select t.fails($$update public.studios set latitude = null$$, '23514', 'a location is complete or empty');
+set local role postgres;
+select popularity as before from public.studios where id = :'studio' \gset
+insert into public.bookings (reference, studio_id, artist_name, studio_name, room, day, slot, status, session_fee, platform_fee, advance)
+  values ('JC-POPULAR', :'studio', 'X', 'Y', 'Z', current_date - 40, 'morning', 'completed', 100, 100, 60);
+select t.ok((select popularity > :before from public.studios where id = :'studio'), 'more bookings make it more popular');
+delete from public.bookings where reference = 'JC-POPULAR';
+select t.ok((select popularity = :before from public.studios where id = :'studio'), 'fewer bookings less');
+
+-- ---- Session notes ----
+set local role authenticated;
+select t.login(:alex);
+insert into public.session_notes (booking_id, body) values (:'first', 'Slower intro');
+insert into public.session_notes (booking_id, body) values (:'first', 'Faster intro')
+  on conflict (booking_id) do update set body = excluded.body;
+select t.ok((select body = 'Faster intro' from public.session_notes), 'an artist keeps notes of a session');
+select t.login(:bela);
+select t.fails(format('insert into public.session_notes (booking_id) values (%L)', :'first'), '42501', 'not of one of somebody else');
+select t.login(:habib);
+select t.ok(not exists (select 1 from public.session_notes), 'the studio does not see them');
+
+-- ---- Complaints ----
+select t.login(:alex);
+select public.file_complaint('booking', 'The amp was broken', null, :'first');
+select t.ok((select studio_id = :'studio' and author = 'Alex' and resolved_at is null from public.complaints), 'a complaint names the studio of the booking');
+select t.fails($$select public.answer_complaint((select id from public.complaints), 'x')$$, 'not_allowed', 'only an admin answers');
+select t.login(:bela);
+select t.ok(not exists (select 1 from public.complaints), 'others do not see it');
+select t.fails(format($$select public.file_complaint('booking', 'x', null, %L)$$, :'first'), 'booking_not_found', 'nor complain about the booking');
+select public.file_complaint('app', 'It is slow') from generate_series(1, 10);
+select t.fails($$select public.file_complaint('app', 'Again')$$, 'too_many_complaints', 'ten a day are enough');
+select t.login(:habib);
+select t.ok(not exists (select 1 from public.complaints), 'the studio does not see it');
+select t.login(:boss);
+select t.ok(exists (select 1 from public.notifications where kind = 'complaint_filed'), 'the admin is told');
+select t.ok((select count(*) = 11 from public.complaints), 'and sees all');
+select public.answer_complaint((select id from public.complaints where topic = 'booking'), 'The studio fixed it.');
+select t.login(:alex);
+select t.ok((select reply = 'The studio fixed it.' and resolved_at is not null from public.complaints), 'the artist reads the answer');
+select t.ok(exists (select 1 from public.notifications where kind = 'complaint_answered'), 'and is told about it');
+
+-- ---- Admin panel ----
+select t.ok((select count(*) = 1 from public.profiles), 'people see only their own profile');
+select t.login(:boss);
+select t.ok((select count(*) = 5 from public.profiles), 'an admin sees who owns a studio');
+select public.review_studio(:'studio', false, 'Add a photo');
+select t.login(:habib);
+select t.ok((select body = 'Add a photo' from public.notifications where kind = 'studio_rejected'), 'the manager reads the reason');
+select t.ok((select review_note = 'Add a photo' from public.studios), 'also on the studio');
+select t.login(:bela);
+select t.ok(not exists (select 1 from public.open_studios(current_date + 6)), 'nobody books a studio that was turned down');
+select t.fails(format('select public.resubmit_studio(%L)', :'studio'), 'not_allowed', 'only the owner asks again');
+select t.login(:habib);
+select public.resubmit_studio(:'studio');
+select t.ok((select approval = 'pending' from public.studios), 'the studio waits again');
+select t.login(:boss);
+select t.ok((select count(*) = 2 from public.notifications where kind = 'studio_submitted' and body like 'Audio Temple%'), 'the admin is told again');
+select public.review_studio(:'studio', true);
+select t.login(:bela);
+select t.ok((select count(*) = 4 from public.open_studios(current_date + 10) where studio = :'studio'), 'open shifts of all studios on a day');
+
+-- ---- Test payments ----
+set local role postgres;
+insert into public.payments (booking_id, provider, provider_payment_id, amount, status)
+  values (:'first', 'test', 'TEST-1', 60, 'paid');
+update public.payments set status = 'refund_pending' where provider_payment_id = 'TEST-1';
+select t.ok((select status = 'refunded' and refunded_at is not null from public.payments where provider_payment_id = 'TEST-1'), 'a test payment is refunded at once');
+delete from public.payments where provider_payment_id = 'TEST-1';
+
 -- ---- Deleting an account ----
 set local role authenticated;
 select t.login(:alex);
@@ -279,6 +367,7 @@ select t.ok(not exists (select 1 from public.profiles where id = :alex), 'the pr
 select t.ok((select artist_name = 'Deleted user' and artist_id is null from public.bookings
   where id = :'first'), 'the booking stays without the name');
 select t.ok(exists (select 1 from public.payments where booking_id = :'first'), 'and so does the payment');
+select t.ok((select author = 'Deleted user' from public.reviews where booking_id = :'first'), 'and the rating, without the name');
 
 -- ---- Signed out ----
 set local role anon;

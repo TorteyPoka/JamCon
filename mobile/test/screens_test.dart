@@ -11,6 +11,7 @@ import 'support/app_harness.dart';
 
 const _artist = AuthService.demoArtistId;
 const _manager = AuthService.demoManagerId;
+const _admin = AuthService.demoAdminId;
 
 /// The booking behind the design's "Audio Temple" ticket.
 String get _bookingId => DatabaseService.instance.nextBooking(_artist)!.id;
@@ -47,6 +48,13 @@ final _screens = <(String, String?, String Function())>[
   ('active', _manager, () => AppPaths.activeJams),
   ('verify', _manager, () => AppPaths.verify('JC-4091')),
   ('revenue', _manager, () => AppPaths.revenue),
+  ('note', _artist, () => AppPaths.note(DatabaseService.generalNote)),
+  ('complaints', _artist, () => AppPaths.complaints),
+  ('pin_location', _manager, () => AppPaths.pinLocation),
+  ('admin_studios', _admin, () => AppPaths.adminStudios),
+  ('admin_studio', _admin, () => AppPaths.adminStudio('s1')),
+  ('admin_complaints', _admin, () => AppPaths.adminComplaints),
+  ('admin_profile', _admin, () => AppPaths.adminProfile),
   ('manager_profile', _manager, () => AppPaths.managerProfile),
 ];
 

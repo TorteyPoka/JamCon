@@ -62,14 +62,20 @@ class _JamConAppState extends State<JamConApp> {
     final booking = DatabaseService.instance.bookingByUid(
       '${data['booking_id']}',
     );
-    final manager = AuthService.instance.currentUser?.role == UserRole.studio;
+    final role = AuthService.instance.currentUser?.role;
     _router.go(
-      manager
+      role == UserRole.admin
+          ? data['kind'] == 'complaint_filed'
+                ? AppPaths.adminComplaints
+                : AppPaths.adminStudios
+          : role == UserRole.studio
           ? switch (data['kind']) {
               'booking_confirmed' => AppPaths.activeJams,
               'booking_cancelled' => AppPaths.pastJams,
               _ => AppPaths.manageStudio,
             }
+          : data['kind'] == 'complaint_answered'
+          ? AppPaths.complaints
           : booking == null
           ? AppPaths.bookings
           : AppPaths.booking(booking.id),
