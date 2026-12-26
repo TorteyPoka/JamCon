@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_theme.dart';
 import '../../models/booking.dart';
 import '../../models/studio.dart';
@@ -22,32 +23,48 @@ class StudioBookingsTab extends StatelessWidget {
           if (b.status == BookingStatus.confirmed) return sum + b.advanceAmount;
           return sum;
         });
-        return Column(children: [
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: AppColors.gradient,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text('Total earnings',
-                  style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-              Text('৳$earned',
-                  style: const TextStyle(
-                      color: Colors.black, fontSize: 24, fontWeight: FontWeight.w900)),
-            ]),
-          ),
-          Expanded(
-            child: list.isEmpty
-                ? const Center(child: Text('No bookings yet'))
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) => BookingCard(booking: list[i], studioView: true),
+        return Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: AppColors.gradient,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Total earnings',
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-          ),
-        ]);
+                  Text(
+                    '৳$earned',
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: list.isEmpty
+                  ? const Center(child: Text('No bookings yet'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) =>
+                          BookingCard(booking: list[i], studioView: true),
+                    ),
+            ),
+          ],
+        );
       },
     );
   }

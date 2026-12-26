@@ -5,6 +5,7 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../models/complaint.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
@@ -84,24 +85,24 @@ class _AdminComplaintsScreenState extends State<AdminComplaintsScreen> {
                       ? 'You have not resolved a complaint yet.'
                       : 'No open complaints.',
                   textAlign: TextAlign.center,
-                  style: AppTypography.geist(
-                    14,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(14, color: AppColors.textMuted),
                 ),
               ),
-            for (final complaint in shown)
-              ComplaintCard(
-                complaint: complaint,
-                showAuthor: true,
-                action: complaint.resolved
-                    ? null
-                    : AppButton(
-                        'Answer',
-                        height: 40,
-                        fontSize: 13,
-                        onPressed: () => _answer(complaint),
-                      ),
+            for (final (i, complaint) in shown.indexed)
+              Reveal(
+                index: i,
+                child: ComplaintCard(
+                  complaint: complaint,
+                  showAuthor: true,
+                  action: complaint.resolved
+                      ? null
+                      : AppButton(
+                          'Answer',
+                          height: 40,
+                          fontSize: 13,
+                          onPressed: () => _answer(complaint),
+                        ),
+                ),
               ),
           ],
         ),

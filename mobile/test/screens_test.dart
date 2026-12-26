@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jamcon/app/router/app_paths.dart';
 import 'package:jamcon/models/studio_shift.dart';
 import 'package:jamcon/services/auth_service.dart';
+import 'package:jamcon/services/appearance_service.dart';
 import 'package:jamcon/services/database_service.dart';
 
 import 'support/app_harness.dart';
@@ -65,11 +66,15 @@ const _sizes = {
   'desktop': Size(1440, 900),
 };
 
+/// Set THEME to `light` for the light theme.
 /// Every screen must lay out without overflow at every size. Set
 /// SCREENSHOT_DIR to also save the screens as PNGs.
 void main() {
   final folder = Platform.environment['SCREENSHOT_DIR'];
   setUpAll(loadFonts);
+  if (Platform.environment['THEME'] == 'light') {
+    AppearanceService.instance.value = ThemeMode.light;
+  }
 
   for (final MapEntry(key: sizeName, value: size) in _sizes.entries) {
     group(sizeName, () {

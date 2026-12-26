@@ -11,6 +11,7 @@ import '../../../../models/booking.dart';
 import '../../../../models/studio.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_page.dart';
@@ -58,9 +59,12 @@ class MyBookingsScreen extends StatelessWidget {
                 minTileWidth: 340,
                 children: [
                   for (final (i, booking) in bookings.indexed)
-                    _BookingCard(
-                      booking: booking,
-                      highlighted: i == 0 && booking.status.isActive,
+                    Reveal(
+                      index: i,
+                      child: _BookingCard(
+                        booking: booking,
+                        highlighted: i == 0 && booking.status.isActive,
+                      ),
                     ),
                 ],
               ),
@@ -69,12 +73,12 @@ class MyBookingsScreen extends StatelessWidget {
   );
 
   static List<Booking> _past(List<Booking> all) =>
-      all.where((b) => b.status == BookingStatus.completed).toList()
+      all.where((b) => b.status.isOver).toList()
         ..sort((a, b) => DatabaseService.byStart(b, a));
 
   /// Soonest first, with cancelled sessions at the end.
   static List<Booking> _upcoming(List<Booking> all) {
-    final rest = all.where((b) => b.status != BookingStatus.completed).toList()
+    final rest = all.where((b) => !b.status.isOver).toList()
       ..sort(DatabaseService.byStart);
     return [
       ...rest.where((b) => !b.status.isReleased),
@@ -127,7 +131,7 @@ class _BookingCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.geist(
                           12,
-                          color: AppColors.textSecondaryDark,
+                          color: AppColors.textMuted,
                         ),
                       ),
                     ],
@@ -162,7 +166,7 @@ class _BookingCard extends StatelessWidget {
   Widget _price(Studio? studio) => switch (booking.status) {
     BookingStatus.rejected || BookingStatus.cancelled => Text(
       'Refunded',
-      style: AppTypography.geist(13, color: AppColors.textSecondaryDark),
+      style: AppTypography.geist(13, color: AppColors.textMuted),
     ),
     BookingStatus.pending when studio != null => Text(
       '${Format.taka(studio.ratePerHour)}/hr',
@@ -188,7 +192,7 @@ class _Empty extends StatelessWidget {
       children: [
         Text(
           showPast ? 'No past jams yet.' : 'No upcoming bookings.',
-          style: AppTypography.geist(14, color: AppColors.textSecondaryDark),
+          style: AppTypography.geist(14, color: AppColors.textMuted),
         ),
         SizedBox(
           width: 200,

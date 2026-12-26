@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dark page colour, so that the splash screen follows without a flash -->
+    <color name="launch_background">#111111</color>
+</resources>

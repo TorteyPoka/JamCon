@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/routes/app_routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
@@ -27,7 +28,9 @@ class _ArtistHomeScreenState extends State<ArtistHomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Hey, ${user.name} 🎸'),
-        actions: [IconButton(icon: const Icon(Icons.logout), onPressed: _logout)],
+        actions: [
+          IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
+        ],
       ),
       body: _tab == 0 ? const StudiosTab() : const ArtistBookingsTab(),
       bottomNavigationBar: NavigationBar(
@@ -35,8 +38,14 @@ class _ArtistHomeScreenState extends State<ArtistHomeScreen> {
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.search), label: 'Find Studios'),
-          NavigationDestination(icon: Icon(Icons.event_note), label: 'My Bookings'),
+          NavigationDestination(
+            icon: Icon(Icons.search),
+            label: 'Find Studios',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.event_note),
+            label: 'My Bookings',
+          ),
         ],
       ),
     );

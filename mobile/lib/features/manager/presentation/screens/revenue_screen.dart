@@ -109,10 +109,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
             if (transactions.isEmpty)
               Text(
                 'No transactions yet.',
-                style: AppTypography.geist(
-                  12,
-                  color: AppColors.textSecondaryDark,
-                ),
+                style: AppTypography.geist(12, color: AppColors.textMuted),
               )
             else
               Column(
@@ -154,10 +151,7 @@ class _TotalCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Total Revenue',
-                  style: AppTypography.sora(
-                    15,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.sora(15, color: AppColors.textMuted),
                 ),
               ),
               if (change != null)
@@ -179,9 +173,9 @@ class _TotalCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _part('Completed', summary.completed, Colors.white),
+              _part('Completed', summary.completed, AppColors.text),
               _part('Pending', summary.pending, AppColors.warning),
-              _part('Refunds', summary.refunds, Colors.white),
+              _part('Refunds', summary.refunds, AppColors.text),
             ],
           ),
         ],
@@ -193,10 +187,7 @@ class _TotalCard extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 4,
     children: [
-      Text(
-        label,
-        style: AppTypography.geist(11, color: AppColors.textSecondaryDark),
-      ),
+      Text(label, style: AppTypography.geist(11, color: AppColors.textMuted)),
       Text(Format.taka(amount), style: AppTypography.sora(14, color: color)),
     ],
   );
@@ -211,7 +202,7 @@ class _TrendChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final best = values.indexOf(values.reduce((a, b) => a > b ? a : b));
     return SurfaceCard(
-      border: null,
+      outlined: false,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: SizedBox(
         height: 84,
@@ -243,7 +234,7 @@ class _TrendChart extends StatelessWidget {
                       weekdayShort[i],
                       style: AppTypography.geist(
                         10,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ],
@@ -270,7 +261,7 @@ class _TransactionRow extends StatelessWidget {
     };
     return SurfaceCard(
       radius: AppRadius.sm,
-      border: null,
+      outlined: false,
       padding: const EdgeInsets.all(12),
       child: Row(
         spacing: 8,
@@ -283,10 +274,7 @@ class _TransactionRow extends StatelessWidget {
                 Text(transaction.name, style: AppTypography.sora(13)),
                 Text(
                   transaction.detail,
-                  style: AppTypography.geist(
-                    11,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(11, color: AppColors.textMuted),
                 ),
               ],
             ),

@@ -27,6 +27,7 @@ class BookingCard extends StatelessWidget {
         return Colors.greenAccent;
       case BookingStatus.rejected:
       case BookingStatus.cancelled:
+      case BookingStatus.expired:
         return Colors.redAccent;
     }
   }

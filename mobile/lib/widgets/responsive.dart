@@ -50,10 +50,7 @@ class ScreenHeader extends StatelessWidget {
     child: Row(
       children: [
         if (onBack != null) ...[
-          AppBackButton(
-            onPressed: onBack!,
-            border: outlinedBack ? AppColors.border : null,
-          ),
+          AppBackButton(onPressed: onBack!, outlined: outlinedBack),
           const SizedBox(width: 12),
         ],
         Expanded(
@@ -90,20 +87,16 @@ class BottomActionBar extends StatelessWidget {
     final inset = MediaQuery.viewPaddingOf(context).bottom;
     final below = raised && raisedInset ? inset + 4 : inset;
     return ColoredBox(
-      color: raised && raisedInset
-          ? AppColors.surfaceDark
-          : AppColors.backgroundDark,
+      color: raised && raisedInset ? AppColors.surface : AppColors.background,
       child: Padding(
         padding: EdgeInsets.only(bottom: below),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: raised ? AppColors.surfaceDark : null,
-          ),
+          decoration: BoxDecoration(color: raised ? AppColors.surface : null),
           child: Stack(
             children: [
               ContentWidth(child: child),
               if (raised)
-                const Positioned(
+                Positioned(
                   left: 0,
                   right: 0,
                   top: 0,

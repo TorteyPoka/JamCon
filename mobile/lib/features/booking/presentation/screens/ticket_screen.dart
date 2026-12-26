@@ -37,7 +37,7 @@ class TicketScreen extends StatelessWidget {
             'Please show this screen or QR code at the studio entrance. It '
             'will authorize your entry and sync with the automated gear box.',
             textAlign: TextAlign.center,
-            style: AppTypography.geist(12, color: AppColors.textSecondaryDark),
+            style: AppTypography.geist(12, color: AppColors.textMuted),
           ),
         ),
       ],
@@ -71,10 +71,7 @@ class _Stub extends StatelessWidget {
                 ),
                 Text(
                   studio?.location ?? '',
-                  style: AppTypography.geist(
-                    13,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(13, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -94,7 +91,7 @@ class _Stub extends StatelessWidget {
                       style: AppTypography.geist(
                         11,
                         weight: FontWeight.w600,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                     FittedBox(
@@ -185,7 +182,7 @@ class _QrTiles extends StatelessWidget {
                   height: 34,
                   decoration: BoxDecoration(
                     color: tile == 'K'
-                        ? AppColors.backgroundDark
+                        ? AppPalette.dark.background
                         : AppColors.primary,
                     borderRadius: BorderRadius.circular(AppRadius.badge),
                   ),

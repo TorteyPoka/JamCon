@@ -68,6 +68,7 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+        ('sliders', 'Appearance', () => showAppearanceSheet(context)),
         ('bell', 'My Complaints', () => context.go(AppPaths.complaints)),
         ('help_circle', 'Help & Support', () => showHelpSheet(context, _help)),
         (
@@ -83,6 +84,7 @@ class ProfileScreen extends StatelessWidget {
       ];
 
       return AppPage(
+        ambient: true,
         header: const ScreenHeader('My Profile'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -105,10 +107,7 @@ class ProfileScreen extends StatelessWidget {
                     if (user.phone.isNotEmpty) user.phone,
                   ].join(' · '),
                   textAlign: TextAlign.center,
-                  style: AppTypography.geist(
-                    13,
-                    color: AppColors.textSecondaryDark,
-                  ),
+                  style: AppTypography.geist(13, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -149,13 +148,13 @@ class _Stats extends StatelessWidget {
           _divider,
           _stat('${stats.studios}', 'Studios', AppColors.secondary),
           _divider,
-          _stat('${stats.hours}h', 'Jammed', Colors.white),
+          _stat('${stats.hours}h', 'Jammed', AppColors.text),
         ],
       ),
     );
   }
 
-  static const _divider = SizedBox(
+  static Widget get _divider => SizedBox(
     width: 1,
     height: 36,
     child: ColoredBox(color: AppColors.border),
@@ -166,10 +165,7 @@ class _Stats extends StatelessWidget {
       spacing: 4,
       children: [
         Text(value, style: AppTypography.sora(18, color: color)),
-        Text(
-          label,
-          style: AppTypography.geist(11, color: AppColors.textSecondaryDark),
-        ),
+        Text(label, style: AppTypography.geist(11, color: AppColors.textMuted)),
       ],
     ),
   );

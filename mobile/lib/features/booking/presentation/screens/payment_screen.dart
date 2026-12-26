@@ -115,10 +115,7 @@ class _AmountCard extends StatelessWidget {
             children: [
               Text(
                 'ADVANCE PAYABLE NOW',
-                style: AppTypography.geist(
-                  12,
-                  color: AppColors.textSecondaryDark,
-                ),
+                style: AppTypography.geist(12, color: AppColors.textMuted),
               ),
               Text(
                 Format.taka(amount, decimals: true),

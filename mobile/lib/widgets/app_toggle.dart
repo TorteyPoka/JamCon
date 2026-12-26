@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/theme/app_colors.dart';
+import '../app/theme/app_motion.dart';
 
 /// The 44 × 24 switch.
 class AppToggle extends StatelessWidget {
@@ -23,7 +24,7 @@ class AppToggle extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: () => onChanged(!value),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: AppMotion.of(context, AppMotion.fast),
         width: 44,
         height: 24,
         padding: const EdgeInsets.all(2),

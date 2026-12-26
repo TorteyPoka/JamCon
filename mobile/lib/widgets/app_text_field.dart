@@ -72,12 +72,10 @@ class AppTextField extends StatelessWidget {
         onChanged: onChanged,
         onTap: onTap,
         cursorWidth: 1.5,
-        style: obscure
-            ? style.copyWith(color: AppColors.textSecondaryDark)
-            : style,
+        style: obscure ? style.copyWith(color: AppColors.textMuted) : style,
         decoration: InputDecoration.collapsed(
           hintText: hint,
-          hintStyle: style.copyWith(color: AppColors.textSecondaryDark),
+          hintStyle: style.copyWith(color: AppColors.textMuted),
         ),
       ),
     );
@@ -95,7 +93,7 @@ class AppTextField extends StatelessWidget {
                 style: AppTypography.geist(
                   compact ? 11 : 12,
                   weight: FontWeight.w600,
-                  color: AppColors.textSecondaryDark,
+                  color: AppColors.textMuted,
                 ),
               ),
               ?labelTrailing,
@@ -115,7 +113,7 @@ class AppTextField extends StatelessWidget {
             border: Border.all(color: AppColors.border),
           ),
           decoration: BoxDecoration(
-            color: compact ? AppColors.backgroundDark : AppColors.surfaceDark,
+            color: compact ? AppColors.background : AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Row(

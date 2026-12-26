@@ -9,8 +9,10 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/responsive.dart';
 import '../../../../widgets/surface_card.dart';
+import '../widgets/jam_notes_preview.dart';
 import '../widgets/notebook_header.dart';
 
 /// The artist's notebook: a page for general notes and one for each session.
@@ -43,31 +45,34 @@ class JamNotesScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 12,
                         children: [
-                          const _NoteCard(
-                            title: 'My songs and ideas',
-                            noteKey: DatabaseService.generalNote,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Jamming Sessions',
-                            style: AppTypography.sora(16),
-                          ),
-                          if (sessions.isEmpty)
+                          for (final (i, part) in [
+                            const _NoteCard(
+                              title: 'My songs and ideas',
+                              noteKey: DatabaseService.generalNote,
+                            ),
+                            const SizedBox(height: 4),
                             Text(
-                              'Each studio you book gets its own page here.',
-                              style: AppTypography.geist(
-                                13,
-                                color: AppColors.textSecondaryDark,
+                              'Jamming Sessions',
+                              style: AppTypography.sora(16),
+                            ),
+                            if (sessions.isEmpty)
+                              Text(
+                                'Each studio you book gets its own page here.',
+                                style: AppTypography.geist(
+                                  13,
+                                  color: AppColors.textMuted,
+                                ),
                               ),
-                            ),
-                          for (final booking in sessions)
-                            _NoteCard(
-                              title: booking.studioName,
-                              subtitle:
-                                  '${Format.relativeDate(booking.day)} · '
-                                  '${booking.slot.shortRange}',
-                              noteKey: booking.noteKey,
-                            ),
+                            for (final booking in sessions)
+                              _NoteCard(
+                                title: booking.studioName,
+                                subtitle:
+                                    '${Format.relativeDate(booking.day)} · '
+                                    '${booking.slot.shortRange}',
+                                noteKey: booking.noteKey,
+                              ),
+                          ].indexed)
+                            Reveal(index: i, child: part),
                         ],
                       ),
                     ),
@@ -92,11 +97,6 @@ class _NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = DatabaseService.instance.noteText(noteKey).trim();
-    final muted = AppTypography.geist(
-      12,
-      height: 1.4,
-      color: AppColors.textSecondaryDark,
-    );
     return SurfaceCard(
       radius: AppRadius.card,
       padding: const EdgeInsets.all(14),
@@ -111,12 +111,8 @@ class _NoteCard extends StatelessWidget {
               subtitle!,
               style: AppTypography.geist(12, color: AppColors.primary),
             ),
-          Text(
-            text.isEmpty ? 'Tap to write' : text,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: muted,
-          ),
+          const SizedBox(height: 2),
+          NotePaper(text: text, lines: text.isEmpty ? 1 : 3),
         ],
       ),
     );

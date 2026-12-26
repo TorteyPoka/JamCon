@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_paths.dart';
 import '../../../../app/router/navigation.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_motion.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/app_clock.dart';
@@ -15,12 +16,14 @@ import '../../../../services/auth_service.dart';
 import '../../../../services/database_service.dart';
 import '../../../community/presentation/widgets/feedback_sheets.dart';
 import '../../../community/presentation/widgets/stars.dart';
+import '../../../../widgets/expandable.dart';
+import '../../../../widgets/progress_motion.dart';
 import '../../../../widgets/app_image.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_page.dart';
-import '../../../../widgets/location_map.dart';
+import '../../../../widgets/motion.dart';
 import '../../../../widgets/responsive.dart';
 import '../../../../widgets/route_button.dart';
 import '../../../../widgets/studio_map.dart';
@@ -41,9 +44,21 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    DatabaseService.instance
-        .loadShifts(widget.studioID, AppClock.today)
-        .catchError((Object e) => debugPrint('Loading shifts failed: $e'));
+    _loadShifts();
+  }
+
+  bool _loading = true;
+
+  Future<void> _loadShifts() async {
+    try {
+      await DatabaseService.instance.loadShifts(
+        widget.studioID,
+        AppClock.today,
+      );
+    } catch (e) {
+      debugPrint('Loading shifts failed: $e');
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   @override
@@ -82,54 +97,48 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 20,
                 children: [
-                  _Title(studio: studio),
-                  const CardLine(),
-                  _Section(
-                    title: 'Facilities',
-                    child: _Facilities(labels: studio.facilityLabels),
-                  ),
-                  _TodaysShifts(studio: studio, onBook: book),
-                  _Section(
-                    title: 'Where are We Located?',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 10,
-                      children: [
-                        if (studio.pinned)
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            child: SizedBox(
-                              height: 150,
-                              child: PinnedMap(
-                                studio: studio,
-                                onTap: () => _showAddress(context, studio),
-                              ),
-                            ),
-                          )
-                        else
-                          LocationMap(
-                            label: 'Show the address',
-                            height: 70,
-                            radius: AppRadius.sm,
-                            pin: const Offset(10, 26),
-                            onTap: () => _showAddress(context, studio),
-                          ),
-                        BestRouteButton(studio: studio),
-                      ],
-                    ),
-                  ),
-                  _MyJams(studio: studio),
-                  if (studio.reviews.isNotEmpty)
+                  for (final (i, part) in [
+                    _Title(studio: studio),
+                    const CardLine(),
                     _Section(
-                      title: 'Musician Reviews',
+                      title: 'Facilities',
+                      child: _Facilities(labels: studio.facilityLabels),
+                    ),
+                    _TodaysShifts(
+                      studio: studio,
+                      onBook: book,
+                      loading:
+                          _loading &&
+                          !DatabaseService.instance.shiftsLoaded(
+                            studio.id,
+                            AppClock.today,
+                          ),
+                    ),
+                    _Section(
+                      title: 'Where are We Located?',
                       child: Column(
-                        spacing: 8,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
                         children: [
-                          for (final review in studio.reviews.take(20))
-                            _ReviewCard(review: review),
+                          MapPreview(studio: studio),
+                          BestRouteButton(studio: studio),
                         ],
                       ),
                     ),
+                    _MyJams(studio: studio),
+                    if (studio.reviews.isNotEmpty)
+                      _Section(
+                        title: 'Musician Reviews',
+                        child: Column(
+                          spacing: 8,
+                          children: [
+                            for (final review in studio.reviews.take(20))
+                              _ReviewCard(review: review),
+                          ],
+                        ),
+                      ),
+                  ].indexed)
+                    Reveal(index: i, child: part),
                 ],
               ),
             ),
@@ -138,21 +147,6 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
       );
     },
   );
-
-  static void _showAddress(BuildContext context, Studio studio) {
-    final address = studio.place;
-    showInfoSheet(
-      context,
-      title: studio.name,
-      lines: [
-        ('map_pin', address),
-        if (studio.landmark.isNotEmpty)
-          ('info', 'Landmark: ${studio.landmark}'),
-      ],
-      copy: address,
-      copyLabel: 'Copy Address',
-    );
-  }
 }
 
 class _Section extends StatelessWidget {
@@ -241,6 +235,9 @@ class _Hero extends StatefulWidget {
 class _HeroState extends State<_Hero> {
   int _page = 0;
 
+  /// The card this page was opened from.
+  final _photo = StudioPhotoHero.tapped;
+
   @override
   Widget build(BuildContext context) {
     final studio = widget.studio;
@@ -258,7 +255,14 @@ class _HeroState extends State<_Hero> {
             child: PageView(
               onPageChanged: (page) => setState(() => _page = page),
               children: [
-                for (final image in studio.heroImages) AppImage(image),
+                for (final (i, image) in studio.heroImages.indexed)
+                  if (i == 0 && _photo != null)
+                    Hero(
+                      tag: _photo.tag,
+                      child: AppImage(image, preview: _photo.photo),
+                    )
+                  else
+                    AppImage(image),
               ],
             ),
           ),
@@ -271,16 +275,21 @@ class _HeroState extends State<_Hero> {
               children: [
                 AppBackButton(
                   color: AppColors.overlayButton,
-                  border: null,
+                  outlined: false,
                   onPressed: () => context.popOr(AppPaths.studios),
                 ),
                 CircleIconButton(
                   tooltip: saved ? 'Remove bookmark' : 'Bookmark',
                   color: AppColors.overlayButton,
-                  icon: AppIcon(
-                    'bookmark',
-                    size: 16,
-                    color: saved ? AppColors.secondary : Colors.white,
+                  icon: MorphIcon(
+                    state: saved,
+                    child: saved
+                        ? const Icon(
+                            Icons.bookmark_rounded,
+                            size: 20,
+                            color: AppColors.brandPink,
+                          )
+                        : const AppIcon('bookmark', size: 16),
                   ),
                   onPressed: () {
                     DatabaseService.instance.toggleBookmark(studio.id);
@@ -303,7 +312,9 @@ class _HeroState extends State<_Hero> {
                 spacing: 6,
                 children: [
                   for (var i = 0; i < studio.heroImages.length; i++)
-                    Container(
+                    AnimatedContainer(
+                      duration: AppMotion.of(context, AppMotion.medium),
+                      curve: AppMotion.curve,
                       width: i == _page ? 16 : 4,
                       height: 4,
                       decoration: BoxDecoration(
@@ -329,7 +340,7 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppTypography.geist(12, color: AppColors.textSecondaryDark);
+    final muted = AppTypography.geist(12, color: AppColors.textMuted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
@@ -351,7 +362,7 @@ class _Title extends StatelessWidget {
             Row(
               spacing: 4,
               children: [
-                const AppIcon('star', size: 14, color: AppColors.warning),
+                AppIcon('star', size: 14, color: AppColors.warning),
                 Text(
                   studio.rating > 0 ? '${studio.rating}' : 'New',
                   style: AppTypography.geist(12, weight: FontWeight.w700),
@@ -360,11 +371,11 @@ class _Title extends StatelessWidget {
                   Text('(${studio.reviewCount} Reviews)', style: muted),
               ],
             ),
-            const SizedBox.square(
+            SizedBox.square(
               dimension: 4,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.textSecondaryDark,
+                  color: AppColors.textMuted,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -415,7 +426,13 @@ class _Facilities extends StatelessWidget {
 }
 
 class _TodaysShifts extends StatelessWidget {
-  const _TodaysShifts({required this.studio, required this.onBook});
+  const _TodaysShifts({
+    required this.studio,
+    required this.onBook,
+    required this.loading,
+  });
+
+  final bool loading;
 
   final Studio studio;
   final void Function([StudioShift?]) onBook;
@@ -446,14 +463,25 @@ class _TodaysShifts extends StatelessWidget {
             right: -16,
             top: 46,
             height: 50,
-            child: open.isEmpty
+            child: loading
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Skeleton(width: 110, height: 50),
+                        Skeleton(width: 110, height: 50),
+                      ],
+                    ),
+                  )
+                : open.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: Text(
                       'No shifts left today. Pick another day in the calendar.',
                       style: AppTypography.geist(
                         12,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   )
@@ -479,7 +507,7 @@ class _TodaysShifts extends StatelessWidget {
                                     Format.hour(shift.startHour),
                                     style: AppTypography.geist(
                                       10,
-                                      color: AppColors.textSecondaryDark,
+                                      color: AppColors.textMuted,
                                     ),
                                   ),
                                   Text(
@@ -526,7 +554,7 @@ class _CalendarButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 4,
             children: [
-              AppIcon('calendar_filled', size: 20),
+              AppIcon('calendar_filled', size: 20, color: Colors.white),
               Text('Calender', style: AppTypography.materialLabel),
             ],
           ),
@@ -544,7 +572,7 @@ class _ReviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SurfaceCard(
     radius: AppRadius.sm,
-    border: null,
+    outlined: false,
     padding: const EdgeInsets.all(10),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,18 +589,15 @@ class _ReviewCard extends StatelessWidget {
             ),
             Text(
               review.when,
-              style: AppTypography.geist(
-                10,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(10, color: AppColors.textMuted),
             ),
           ],
         ),
         Stars(review.rating, size: 12),
         if (review.text.isNotEmpty)
-          Text(
+          ExpandableText(
             review.text,
-            style: AppTypography.geist(11, color: AppColors.textSecondaryDark),
+            style: AppTypography.geist(11, color: AppColors.textMuted),
           ),
       ],
     ),

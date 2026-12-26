@@ -188,12 +188,8 @@ class AdminStudioScreen extends StatelessWidget {
               ],
             ),
           ),
-          if (studio.pinned)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: SizedBox(height: 180, child: PinnedMap(studio: studio)),
-            )
-          else
+          MapPreview(studio: studio, height: 180),
+          if (!studio.pinned)
             _missing('The manager has not put a pin on the map yet'),
           AppButton(
             'Find on Google Maps',
@@ -218,11 +214,7 @@ class AdminStudioScreen extends StatelessWidget {
       Text(title, style: AppTypography.sora(14)),
       Text(
         text.isEmpty ? 'Not filled in' : text,
-        style: AppTypography.geist(
-          13,
-          height: 1.5,
-          color: AppColors.textSecondaryDark,
-        ),
+        style: AppTypography.geist(13, height: 1.5, color: AppColors.textMuted),
       ),
     ],
   );

@@ -5,6 +5,7 @@ import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/complaint.dart';
+import '../../../../widgets/expandable.dart';
 import '../../../../widgets/status_badge.dart';
 import '../../../../widgets/surface_card.dart';
 
@@ -23,7 +24,7 @@ class ComplaintCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppTypography.geist(12, color: AppColors.textSecondaryDark);
+    final muted = AppTypography.geist(12, color: AppColors.textMuted);
     final about = complaint.studioName;
     return SurfaceCard(
       radius: AppRadius.card,
@@ -57,11 +58,17 @@ class ComplaintCard extends StatelessWidget {
             ].join(' · '),
             style: muted,
           ),
-          Text(complaint.body, style: AppTypography.geist(13, height: 1.4)),
+          ExpandableText(
+            complaint.body,
+            style: AppTypography.geist(13, height: 1.4),
+          ),
           if (complaint.reply.isNotEmpty) ...[
             const CardLine(),
             Text('JamCon answered', style: muted),
-            Text(complaint.reply, style: AppTypography.geist(13, height: 1.4)),
+            ExpandableText(
+              complaint.reply,
+              style: AppTypography.geist(13, height: 1.4),
+            ),
           ],
           ?action,
         ],

@@ -55,8 +55,7 @@ class ValueLine extends StatelessWidget {
         child: Text(
           label,
           style:
-              labelStyle ??
-              AppTypography.geist(13, color: AppColors.textSecondaryDark),
+              labelStyle ?? AppTypography.geist(13, color: AppColors.textMuted),
         ),
       ),
       const SizedBox(width: 8),
@@ -88,11 +87,7 @@ class MenuCard extends StatelessWidget {
         AppIcon(icon, size: 18, color: AppColors.primary),
         const SizedBox(width: 12),
         Expanded(child: Text(label, style: AppTypography.geist(14))),
-        const AppIcon(
-          'arrow_right',
-          size: 14,
-          color: AppColors.textSecondaryDark,
-        ),
+        AppIcon('arrow_right', size: 14, color: AppColors.textMuted),
       ],
     ),
   );

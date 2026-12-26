@@ -1,26 +1,46 @@
 import 'package:flutter/material.dart';
 
 import '../app/theme/app_colors.dart';
+import '../app/theme/app_motion.dart';
 import '../app/theme/app_radius.dart';
 import '../app/theme/app_typography.dart';
+import 'progress_motion.dart';
 import 'app_icon.dart';
+import 'motion.dart';
 
 enum AppButtonStyle {
-  primary(AppColors.primary, null, Colors.white),
-  accent(AppColors.secondary, null, Colors.white),
-  surface(AppColors.surfaceDark, AppColors.border, Colors.white),
-  outline(Colors.transparent, AppColors.border, Colors.white),
-  quiet(Colors.transparent, AppColors.border, AppColors.textSecondaryDark),
-  tinted(AppColors.primaryTint, AppColors.primary, Colors.white),
-  danger(AppColors.surfaceDark, AppColors.danger, AppColors.danger),
-  dangerTinted(Color(0x21EF4444), AppColors.danger, AppColors.danger),
-  dangerText(AppColors.surfaceDark, AppColors.border, AppColors.danger);
+  primary,
+  accent,
+  surface,
+  outline,
+  quiet,
+  tinted,
+  danger,
+  dangerTinted,
+  dangerText;
 
-  const AppButtonStyle(this.fill, this.border, this.text);
+  Color get fill => switch (this) {
+    primary => AppColors.primary,
+    accent => AppColors.isDark ? AppColors.brandPink : AppColors.secondary,
+    outline || quiet => Colors.transparent,
+    tinted => AppColors.primaryTint,
+    dangerTinted => AppColors.danger.withAlpha(0x21),
+    surface || danger || dangerText => AppColors.surface,
+  };
 
-  final Color fill;
-  final Color? border;
-  final Color text;
+  Color? get border => switch (this) {
+    primary || accent => null,
+    tinted => AppColors.primary,
+    danger || dangerTinted => AppColors.danger,
+    surface || outline || quiet || dangerText => AppColors.border,
+  };
+
+  Color get text => switch (this) {
+    primary || accent => Colors.white,
+    surface || outline || tinted => AppColors.text,
+    quiet => AppColors.textMuted,
+    danger || dangerTinted || dangerText => AppColors.danger,
+  };
 }
 
 /// Every text button in the design. Fills the width it is given.
@@ -54,49 +74,58 @@ class AppButton extends StatelessWidget {
       enabled: onPressed != null,
       child: Opacity(
         opacity: onPressed == null ? .45 : 1,
-        child: Material(
-          color: style.fill,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: style.border == null
-                ? BorderSide.none
-                : BorderSide(color: style.border!),
-          ),
-          child: InkWell(
-            borderRadius: radius,
-            onTap: loading ? null : onPressed,
-            child: SizedBox(
-              height: height,
-              child: Center(
-                child: loading
-                    ? SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: style.text,
-                        ),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (icon != null) ...[
-                            icon!,
-                            const SizedBox(width: 8),
-                          ],
-                          Flexible(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.sora(
-                                fontSize,
-                                weight: FontWeight.w600,
-                                color: style.text,
+        child: PressScale(
+          builder: (onHighlight) => Material(
+            color: style.fill,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: style.border == null
+                  ? BorderSide.none
+                  : BorderSide(color: style.border!),
+            ),
+            child: InkWell(
+              borderRadius: radius,
+              onTap: loading ? null : onPressed,
+              onHighlightChanged: onHighlight,
+              child: Ink(
+                height: height,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  gradient: style == AppButtonStyle.primary
+                      ? AppColors.primaryGradient
+                      : null,
+                ),
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.of(context, AppMotion.medium),
+                    child: loading
+                        ? JamSpinner(color: style.text)
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (icon != null) ...[
+                                IconTheme(
+                                  data: IconThemeData(color: style.text),
+                                  child: icon!,
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.sora(
+                                    fontSize,
+                                    weight: FontWeight.w600,
+                                    color: style.text,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -114,7 +143,7 @@ class CircleIconButton extends StatelessWidget {
     required this.onPressed,
     required this.tooltip,
     this.size = 36,
-    this.color = AppColors.surfaceDark,
+    this.color,
     this.border,
     this.radius,
   });
@@ -123,7 +152,9 @@ class CircleIconButton extends StatelessWidget {
   final VoidCallback onPressed;
   final String tooltip;
   final double size;
-  final Color color;
+
+  /// Defaults to the surface. The icon is white on any other colour.
+  final Color? color;
   final Color? border;
   final double? radius;
 
@@ -138,15 +169,26 @@ class CircleIconButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: tooltip,
-        child: Material(
-          color: color,
-          shape: shape,
-          child: InkWell(
-            customBorder: shape,
-            onTap: onPressed,
-            child: SizedBox.square(
-              dimension: size,
-              child: Center(child: icon),
+        child: PressScale(
+          scale: .9,
+          builder: (onHighlight) => Material(
+            color: color ?? AppColors.surface,
+            shape: shape,
+            child: InkWell(
+              customBorder: shape,
+              onTap: onPressed,
+              onHighlightChanged: onHighlight,
+              child: SizedBox.square(
+                dimension: size,
+                child: Center(
+                  child: IconTheme(
+                    data: IconThemeData(
+                      color: color == null ? AppColors.text : Colors.white,
+                    ),
+                    child: icon,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -160,20 +202,20 @@ class AppBackButton extends StatelessWidget {
   const AppBackButton({
     super.key,
     required this.onPressed,
-    this.color = AppColors.surfaceDark,
-    this.border = AppColors.border,
+    this.color,
+    this.outlined = true,
   });
 
   final VoidCallback onPressed;
-  final Color color;
-  final Color? border;
+  final Color? color;
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) => CircleIconButton(
     tooltip: 'Back',
     onPressed: onPressed,
     color: color,
-    border: border,
+    border: outlined ? AppColors.border : null,
     icon: const AppIcon('arrow_left', size: 16),
   );
 }

@@ -18,7 +18,7 @@ class ShiftCard extends StatelessWidget {
     required this.state,
     this.selectedLabel = 'SELECTED',
     this.bookedBy,
-    this.unavailableColor = AppColors.surfaceDark,
+    this.unavailableColor,
     this.onTap,
   });
 
@@ -26,7 +26,7 @@ class ShiftCard extends StatelessWidget {
   final ShiftCardState state;
   final String selectedLabel;
   final String? bookedBy;
-  final Color unavailableColor;
+  final Color? unavailableColor;
   final VoidCallback? onTap;
 
   @override
@@ -35,7 +35,7 @@ class ShiftCard extends StatelessWidget {
     final (label, color) = switch (state) {
       ShiftCardState.available => ('AVAILABLE', AppColors.success),
       ShiftCardState.selected => (selectedLabel, AppColors.primary),
-      _ => ('UNAVAILABLE', AppColors.textSecondaryDark),
+      _ => ('UNAVAILABLE', AppColors.textMuted),
     };
     return Semantics(
       button: onTap != null,
@@ -48,7 +48,7 @@ class ShiftCard extends StatelessWidget {
           color: switch (state) {
             ShiftCardState.selected => AppColors.primaryTint,
             ShiftCardState.unavailable => unavailableColor,
-            _ => AppColors.surfaceDark,
+            _ => null,
           },
           border: selected ? AppColors.primary : AppColors.border,
           onTap: onTap,
@@ -64,7 +64,7 @@ class ShiftCard extends StatelessWidget {
                       shift.range,
                       style: AppTypography.geist(
                         11,
-                        color: AppColors.textSecondaryDark,
+                        color: AppColors.textMuted,
                       ),
                     ),
                     if (bookedBy != null)

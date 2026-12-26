@@ -142,7 +142,7 @@ class _ManageShiftsScreenState extends State<ManageShiftsScreen> {
     return ShiftCard(
       shift: shift,
       selectedLabel: 'AVAILABLE',
-      unavailableColor: AppColors.backgroundDark,
+      unavailableColor: AppColors.background,
       bookedBy: booking?.artistName,
       state: booking != null
           ? ShiftCardState.booked
@@ -178,10 +178,7 @@ class _Recurring extends StatelessWidget {
             Text('Set Recurring Weekly', style: AppTypography.sora(13)),
             Text(
               'Apply this shift pattern to all $weekday',
-              style: AppTypography.geist(
-                11,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(11, color: AppColors.textMuted),
             ),
           ],
         ),

@@ -11,6 +11,7 @@ import '../../../../models/studio.dart';
 import '../../../../models/studio_shift.dart';
 import '../../../../services/backend/backend.dart';
 import '../../../../services/database_service.dart';
+import '../../../../widgets/progress_motion.dart';
 import '../../../../widgets/app_messages.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_page.dart';
@@ -164,10 +165,11 @@ class _DateShiftScreenState extends State<DateShiftScreen> {
                 Text('Select Shift Slot', style: AppTypography.sora(14)),
                 const SizedBox(height: 12),
                 if (!_db.shiftsLoaded(widget.studio.id, _day))
-                  const Padding(
-                    padding: EdgeInsets.all(40),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  for (var i = 0; i < StudioShift.values.length; i++)
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                      child: const Skeleton(height: 60),
+                    )
                 else
                   for (final (i, shift) in StudioShift.values.indexed)
                     Padding(
@@ -209,10 +211,7 @@ class _PriceLine extends StatelessWidget {
           children: [
             Text(
               'Selected Shift Price',
-              style: AppTypography.geist(
-                12,
-                color: AppColors.textSecondaryDark,
-              ),
+              style: AppTypography.geist(12, color: AppColors.textMuted),
             ),
             Text.rich(
               TextSpan(
@@ -223,7 +222,7 @@ class _PriceLine extends StatelessWidget {
                     style: AppTypography.sora(
                       11,
                       weight: FontWeight.w400,
-                      color: AppColors.textSecondaryDark,
+                      color: AppColors.textMuted,
                     ),
                   ),
                 ],

@@ -5,6 +5,8 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../models/app_user.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/backend/backend.dart';
+import '../../../../widgets/motion.dart';
+import '../../../../widgets/ambient_backdrop.dart';
 import '../../../../widgets/app_button.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/app_messages.dart';
@@ -103,6 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
         showMessage(
           context,
           describeError(e, fallback: 'Could not sign in. Try again.'),
+          kind: ToastKind.error,
         );
       }
     } finally {
@@ -137,114 +140,130 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          child: ContentWidth(
-            maxWidth: 480,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Welcome Back', style: AppTypography.headlineMedium),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Sign in to book your next session',
-                      style: AppTypography.geist(
-                        14,
-                        color: AppColors.textSecondaryDark,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    SegmentedTabs(
-                      labels: const ['Login', 'Register'],
-                      selected: _registering ? 1 : 0,
-                      onChanged: (i) => setState(() => _registering = i == 1),
-                    ),
-                    const SizedBox(height: 32),
-                    if (_registering) ...[
-                      SegmentedTabs(
-                        labels: const ['Artist', 'Studio'],
-                        selected: _role.index,
-                        onChanged: (i) =>
-                            setState(() => _role = UserRole.values[i]),
-                      ),
-                      const SizedBox(height: 16),
-                      AppTextField(
-                        label: 'FULL NAME',
-                        controller: _name,
-                        hint: 'Alex Johnson',
-                        autofillHints: const [AutofillHints.name],
-                        textInputAction: TextInputAction.next,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    AppTextField(
-                      label: _registering
-                          ? 'EMAIL ADDRESS'
-                          : 'EMAIL ADDRESS OR ID',
-                      controller: _email,
-                      hint: 'alex.music@gmail.com',
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      label: 'PASSWORD',
-                      labelTrailing: _registering
-                          ? null
-                          : TextLink(
-                              'Forgot Password?',
-                              onPressed: _forgotPassword,
-                              style: AppTypography.geist(
-                                12,
-                                weight: FontWeight.w500,
-                                color: AppColors.secondary,
-                              ),
-                            ),
-                      controller: _password,
-                      hint: '••••••••',
-                      obscure: !_showPassword,
-                      autofillHints: [
-                        _registering
-                            ? AutofillHints.newPassword
-                            : AutofillHints.password,
-                      ],
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _submit(),
-                      suffix: Tooltip(
-                        message: _showPassword
-                            ? 'Hide password'
-                            : 'Show password',
-                        child: InkWell(
-                          onTap: () =>
-                              setState(() => _showPassword = !_showPassword),
-                          child: AppIcon(
-                            'user_lock',
-                            size: 18,
-                            color: _showPassword
-                                ? AppColors.primary
-                                : AppColors.textSecondaryDark,
+    body: AmbientBackdrop(
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            child: ContentWidth(
+              maxWidth: 480,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: AutofillGroup(
+                  child: Reveal.column(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Welcome Back',
+                          style: AppTypography.headlineMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Sign in to book your next session',
+                          style: AppTypography.geist(
+                            14,
+                            color: AppColors.textMuted,
                           ),
                         ),
-                      ),
+                        const SizedBox(height: 32),
+                        SegmentedTabs(
+                          labels: const ['Login', 'Register'],
+                          selected: _registering ? 1 : 0,
+                          onChanged: (i) =>
+                              setState(() => _registering = i == 1),
+                        ),
+                        const SizedBox(height: 32),
+                        if (_registering) ...[
+                          SegmentedTabs(
+                            labels: const ['Artist', 'Studio'],
+                            selected: _role.index,
+                            onChanged: (i) =>
+                                setState(() => _role = UserRole.values[i]),
+                          ),
+                          const SizedBox(height: 16),
+                          AppTextField(
+                            label: 'FULL NAME',
+                            controller: _name,
+                            hint: 'Alex Johnson',
+                            autofillHints: const [AutofillHints.name],
+                            textInputAction: TextInputAction.next,
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        AppTextField(
+                          label: _registering
+                              ? 'EMAIL ADDRESS'
+                              : 'EMAIL ADDRESS OR ID',
+                          controller: _email,
+                          hint: 'alex.music@gmail.com',
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 16),
+                        AppTextField(
+                          label: 'PASSWORD',
+                          labelTrailing: _registering
+                              ? null
+                              : TextLink(
+                                  'Forgot Password?',
+                                  onPressed: _forgotPassword,
+                                  style: AppTypography.geist(
+                                    12,
+                                    weight: FontWeight.w500,
+                                    color: AppColors.secondary,
+                                  ),
+                                ),
+                          controller: _password,
+                          hint: '••••••••',
+                          obscure: !_showPassword,
+                          autofillHints: [
+                            _registering
+                                ? AutofillHints.newPassword
+                                : AutofillHints.password,
+                          ],
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submit(),
+                          suffix: Tooltip(
+                            message: _showPassword
+                                ? 'Hide password'
+                                : 'Show password',
+                            child: InkWell(
+                              onTap: () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
+                              child: MorphIcon(
+                                state: _showPassword,
+                                child: _showPassword
+                                    ? const Icon(
+                                        Icons.lock_open_rounded,
+                                        size: 18,
+                                        color: AppColors.primary,
+                                      )
+                                    : AppIcon(
+                                        'user_lock',
+                                        size: 18,
+                                        color: AppColors.textMuted,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                        AppButton(
+                          _registering ? 'Create Account' : 'Sign In',
+                          loading: _pending == 'submit',
+                          onPressed: _submit,
+                        ),
+                        const SizedBox(height: 32),
+                        const _OrDivider(),
+                        const SizedBox(height: 32),
+                        // The design also has Apple, which needs a paid Apple
+                        // developer account first.
+                        _googleButton(),
+                      ],
                     ),
-                    const SizedBox(height: 32),
-                    AppButton(
-                      _registering ? 'Create Account' : 'Sign In',
-                      loading: _pending == 'submit',
-                      onPressed: _submit,
-                    ),
-                    const SizedBox(height: 32),
-                    const _OrDivider(),
-                    const SizedBox(height: 32),
-                    // The design also has Apple, which needs a paid Apple
-                    // developer account first.
-                    _googleButton(),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -260,14 +279,14 @@ class _OrDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const line = Expanded(child: Divider(height: 1, color: AppColors.border));
+    final line = Expanded(child: Divider(height: 1, color: AppColors.border));
     return Row(
       spacing: 16,
       children: [
         line,
         Text(
           'OR CONTINUE WITH',
-          style: AppTypography.geist(12, color: AppColors.textSecondaryDark),
+          style: AppTypography.geist(12, color: AppColors.textMuted),
         ),
         line,
       ],

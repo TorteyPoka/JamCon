@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/theme/app_colors.dart';
 import '../models/app_user.dart';
 import 'app_image.dart';
 
@@ -26,7 +27,7 @@ class UserAvatar extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: photo == null ? Colors.white : null,
+      color: photo == null ? AppColors.emptyAvatar : null,
       image: photo == null
           ? null
           : DecorationImage(
